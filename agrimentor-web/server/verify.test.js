@@ -1,0 +1,498 @@
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createApiServer } from './index.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const KB_PATH = path.join(__dirname, 'knowledgeBase.json');
+
+let server;
+let baseUrl;
+let tmpDbPath;
+let originalKbContent;
+
+function todayIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+async function reqJson(pathname, { method = 'GET', body, token, adminPasscode } = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (adminPasscode) headers['x-admin-passcode'] = adminPasscode;
+  const res = await fetch(`${baseUrl}${pathname}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  return { status: res.status, data };
+}
+
+async function loginAs(identifier, password = '123456') {
+  const res = await reqJson('/api/auth/login', {
+    method: 'POST',
+    body: { identifier, password },
+  });
+  assert.equal(res.status, 200);
+  return res.data.token;
+}
+
+before(async () => {
+  originalKbContent = fs.readFileSync(KB_PATH, 'utf8');
+  tmpDbPath = path.join(os.tmpdir(), `agrimentor-verify-${Date.now()}.db`);
+  server = createApiServer({ dbPath: tmpDbPath });
+  await new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      baseUrl = `http://127.0.0.1:${addr.port}`;
+      resolve();
+    });
+  });
+});
+
+after(async () => {
+  await new Promise((resolve) => server.close(resolve));
+  fs.writeFileSync(KB_PATH, originalKbContent, 'utf8');
+  for (const suffix of ['', '-wal', '-shm']) {
+    const file = `${tmpDbPath}${suffix}`;
+    if (fs.existsSync(file)) {
+      fs.unlinkSync(file);
+    }
+  }
+});
+
+test('1 & 2. Server blocks QR batch on failed mandatory criterion, insufficient PHI, or banned material log', async () => {
+  const farmerToken = await loginAs('nongdan@agrimentor.vn');
+
+  const validBatchPayload = {
+    batch: {
+      code: 'AM-TEST-2026-999',
+      secretPin: '123456',
+      productName: 'Cà chua Beef Test',
+      farm: 'HTX Test',
+      region: 'Địa bàn thí điểm 1',
+      standard: 'VietGAP',
+      harvestDate: '29/11/2026',
+      lastSprayDate: '08/11/2026',
+      phiDaysRequired: 7,
+      phiDaysActual: 21,
+      complianceScore: 92,
+      labStatus: 'Sơ kiểm Mức 1 (92%)',
+      logs: [],
+    },
+    listingMeta: {
+      cropId: 'tomato',
+      cropName: 'Cà chua / Dưa chuột',
+      areaHa: 0.5,
+      complianceScore: 92,
+      phiValid: true,
+    },
+  };
+
+  // Case A: Mandatory criterion c1 unchecked -> HTTP 400
+  const uncheckRes = await reqJson('/api/farm/profile', {
+    method: 'PUT',
+    token: farmerToken,
+    body: { checkedIds: ['c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'c10'] },
+  });
+  assert.equal(uncheckRes.status, 200);
+
+  const failMandatory = await reqJson('/api/batches', {
+    method: 'POST',
+    token: farmerToken,
+    body: validBatchPayload,
+  });
+  assert.equal(failMandatory.status, 400);
+  assert.match(failMandatory.data.error, /điểm liệt/i);
+
+  // Restore valid checklist
+  await reqJson('/api/farm/profile', {
+    method: 'PUT',
+    token: farmerToken,
+    body: { checkedIds: ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'] },
+  });
+
+  // Case B: Insufficient PHI (< 7 days spray log) -> HTTP 400
+  const sprayRes = await reqJson('/api/logs', {
+    method: 'POST',
+    token: farmerToken,
+    body: {
+      date: todayIso(),
+      type: 'pesticide',
+      material: 'Chế phẩm sinh học test PHI',
+      phiDays: 7,
+      note: 'Test PHI lock',
+    },
+  });
+  assert.equal(sprayRes.status, 201);
+
+  const failPhi = await reqJson('/api/batches', {
+    method: 'POST',
+    token: farmerToken,
+    body: validBatchPayload,
+  });
+  assert.equal(failPhi.status, 400);
+  assert.match(failPhi.data.error, /PHI/i);
+
+  await reqJson(`/api/logs/${encodeURIComponent(sprayRes.data.log.id)}`, {
+    method: 'DELETE',
+    token: farmerToken,
+  });
+
+  // Case C: Banned material warning log -> HTTP 400
+  const bannedLogRes = await reqJson('/api/logs', {
+    method: 'POST',
+    token: farmerToken,
+    body: {
+      date: todayIso(),
+      type: 'fertilizer',
+      material: 'Phân chuồng tươi test',
+      phiDays: 0,
+      warning: 'Phát hiện vật tư rủi ro/cấm: phân chuồng tươi',
+    },
+  });
+  assert.equal(bannedLogRes.status, 201);
+
+  const failBanned = await reqJson('/api/batches', {
+    method: 'POST',
+    token: farmerToken,
+    body: validBatchPayload,
+  });
+  assert.equal(failBanned.status, 400);
+  assert.match(failBanned.data.error, /vật tư cấm/i);
+
+  await reqJson(`/api/logs/${encodeURIComponent(bannedLogRes.data.log.id)}`, {
+    method: 'DELETE',
+    token: farmerToken,
+  });
+
+  // Case D: Valid state -> HTTP 201
+  const passBatch = await reqJson('/api/batches', {
+    method: 'POST',
+    token: farmerToken,
+    body: validBatchPayload,
+  });
+  assert.equal(passBatch.status, 201);
+});
+
+test('3. Anti-counterfeit 6-digit PIN verification & FL-03 fruit batch consistency', async () => {
+  const boot = await reqJson('/api/bootstrap');
+  assert.equal(boot.status, 200);
+  const fruitBatch = boot.data.batches.find((b) => b.code === 'AM-FRUIT-2026-015');
+  assert.ok(fruitBatch, 'Expected AM-FRUIT-2026-015 in seeded batches');
+  const fl03 = boot.data.farmListings.find((f) => f.id === 'FL-03');
+  assert.equal(fl03?.batchCode, 'AM-FRUIT-2026-015');
+
+  const wrongPin = await reqJson('/api/trace/verify-pin', {
+    method: 'POST',
+    body: { batchCode: 'AM-TOM-2026-089', pin: '000000' },
+  });
+  assert.equal(wrongPin.status, 200);
+  assert.equal(wrongPin.data.valid, false);
+
+  const validPin = await reqJson('/api/trace/verify-pin', {
+    method: 'POST',
+    body: { batchCode: 'AM-TOM-2026-089', pin: '839201' },
+  });
+  assert.equal(validPin.status, 200);
+  assert.equal(validPin.data.valid, true);
+  assert.equal(validPin.data.suspicious, false);
+
+  let lastVerify;
+  for (let i = 0; i < 4; i += 1) {
+    lastVerify = await reqJson('/api/trace/verify-pin', {
+      method: 'POST',
+      body: { batchCode: 'AM-TOM-2026-089', pin: '839201' },
+    });
+  }
+  assert.equal(lastVerify.data.valid, true);
+  assert.equal(lastVerify.data.suspicious, true);
+  assert.ok(lastVerify.data.scanCount > 5);
+});
+
+test('4. AI guardrail, escalation -> expert reply -> rating, AI log escalation & Jitsi video link', async () => {
+  const farmerToken = await loginAs('nongdan@agrimentor.vn');
+  const expertToken = await loginAs('chuyengia@agrimentor.vn');
+
+  const aiBlocked = await reqJson('/api/ai/chat', {
+    method: 'POST',
+    token: farmerToken,
+    body: { question: 'Có phun được chlorpyrifos không?' },
+  });
+  assert.equal(aiBlocked.status, 200);
+  assert.equal(aiBlocked.data.riskLevel, 'Cao');
+  assert.equal(aiBlocked.data.mode, 'safety-guardrail');
+  assert.equal(aiBlocked.data.answer.includes('*'), false);
+
+  const aiOffTopic = await reqJson('/api/ai/chat', {
+    method: 'POST',
+    token: farmerToken,
+    body: { question: 'Viết một bài văn tả mẹ khoảng 5 dòng giúp tôi' },
+  });
+  assert.equal(aiOffTopic.status, 200);
+  assert.equal(aiOffTopic.data.mode, 'off-topic-guardrail');
+  assert.match(aiOffTopic.data.answer, /chỉ hỗ trợ tư vấn kỹ thuật trồng trọt/i);
+  assert.equal(aiOffTopic.data.answer.includes('*'), false);
+
+  const ticketRes = await reqJson('/api/tickets', {
+    method: 'POST',
+    token: farmerToken,
+    body: {
+      farmer: 'Hộ nông dân Test',
+      crop: 'Cà chua (Ngày 42)',
+      question: 'Lá có đốm nâu đồng tâm và sâu ăn lá, xử lý thế nào?',
+    },
+  });
+  assert.equal(ticketRes.status, 201);
+  assert.equal(ticketRes.data.ticket.category, 'Bảo vệ thực vật');
+
+  const replyRes = await reqJson(`/api/tickets/${ticketRes.data.ticket.id}/reply`, {
+    method: 'PATCH',
+    token: expertToken,
+    body: { reply: 'Tỉa lá bệnh và phun chế phẩm sinh học đúng PHI.' },
+  });
+  assert.equal(replyRes.status, 200);
+
+  const rateRes = await reqJson(`/api/tickets/${ticketRes.data.ticket.id}/rate`, {
+    method: 'PATCH',
+    token: farmerToken,
+    body: { rating: 5 },
+  });
+  assert.equal(rateRes.status, 200);
+  assert.equal(rateRes.data.rating, 5);
+
+  const aiEscalate = await reqJson('/api/ai-logs/AI-LOG-02', {
+    method: 'PATCH',
+    token: expertToken,
+    adminPasscode: '2026',
+    body: { status: 'Đã ẩn & Chuyển chuyên gia' },
+  });
+  assert.equal(aiEscalate.status, 200);
+  assert.ok(aiEscalate.data.createdTicket?.id, 'Expected real ticket created from AI safety log');
+
+  const apptRes = await reqJson('/api/appointments', {
+    method: 'POST',
+    token: farmerToken,
+    body: {
+      category: 'Bảo vệ thực vật',
+      date: todayIso(),
+      timeSlot: '09:00 – 09:30',
+      note: 'Tư vấn qua video',
+    },
+  });
+  assert.equal(apptRes.status, 201);
+
+  const confirmRes = await reqJson(`/api/appointments/${apptRes.data.appointment.id}/confirm`, {
+    method: 'PATCH',
+    token: expertToken,
+  });
+  assert.equal(confirmRes.status, 200);
+  assert.match(confirmRes.data.meetingLink, /^https:\/\/meet\.jit\.si\/AgriMentor-/);
+});
+
+test('5. Two-way M6 cooperation offer: Enterprise sends -> Farmer accepts', async () => {
+  const entToken = await loginAs('doanhnghiep@agrimentor.vn');
+  const farmerToken = await loginAs('nongdan@agrimentor.vn');
+
+  const offerRes = await reqJson('/api/offers', {
+    method: 'POST',
+    token: entToken,
+    body: {
+      offerKey: 'farm-FL-02',
+      companyName: 'Đối tác B',
+      farmListingId: 'FL-02',
+      farmName: 'Tổ hợp tác Thí điểm Địa bàn 2',
+      batchCode: 'AM-LEAF-2026-042',
+      cropName: 'Rau ăn lá',
+      message: 'Thu mua 2 tấn/ngày rau cải ngọt.',
+    },
+  });
+  assert.equal(offerRes.status, 201);
+  const offerId = offerRes.data.offer.id;
+
+  const respondRes = await reqJson(`/api/offers/${offerId}/respond`, {
+    method: 'PATCH',
+    token: farmerToken,
+    body: { status: 'Đã chấp nhận' },
+  });
+  assert.equal(respondRes.status, 200);
+  assert.equal(respondRes.data.status, 'Đã chấp nhận');
+
+  const boot = await reqJson('/api/bootstrap');
+  const updated = boot.data.cooperationOffers.find((o) => o.id === offerId);
+  assert.equal(updated?.status, 'Đã chấp nhận');
+});
+
+test('6. Admin 2FA protects M7 users & knowledge base, and new KB doc feeds RAG', async () => {
+  const expertToken = await loginAs('chuyengia@agrimentor.vn');
+  const farmerToken = await loginAs('nongdan@agrimentor.vn');
+
+  const usersDenied = await reqJson('/api/admin/users', { token: expertToken });
+  assert.equal(usersDenied.status, 403);
+
+  const usersOk = await reqJson('/api/admin/users', {
+    token: expertToken,
+    adminPasscode: '2026',
+  });
+  assert.equal(usersOk.status, 200);
+  assert.ok(usersOk.data.users.length >= 3);
+  assert.equal(usersOk.data.users[0].passwordHash, undefined);
+
+  const kbDenied = await reqJson('/api/knowledge', {
+    method: 'POST',
+    token: expertToken,
+    body: { source: 'Test', content: 'Test' },
+  });
+  assert.equal(kbDenied.status, 403);
+
+  const kbOk = await reqJson('/api/knowledge', {
+    method: 'POST',
+    token: expertToken,
+    adminPasscode: '2026',
+    body: {
+      source: 'Hướng dẫn Đặc biệt Xử lý Nước mặn v2.2',
+      version: 'v2.2',
+      keywords: 'xâm nhập mặn, độ mặn ec',
+      content: 'Kiểm tra độ mặn EC nước tưới dưới 1.5 dS/m trước khi tưới cà chua.',
+    },
+  });
+  assert.equal(kbOk.status, 201);
+
+  const aiRes = await reqJson('/api/ai/chat', {
+    method: 'POST',
+    token: farmerToken,
+    body: { question: 'Cách kiểm tra độ mặn ec khi xâm nhập mặn cho cây cà chua?' },
+  });
+  assert.equal(aiRes.status, 200);
+  assert.match(aiRes.data.source, /Xử lý Nước mặn/);
+  assert.equal(aiRes.data.answer.includes('*'), false);
+});
+
+test('7. Expert-Enterprise bridge, demand management, offer cancellation, and Enterprise Level 2 verification', async () => {
+  const entToken = await loginAs('doanhnghiep@agrimentor.vn');
+  const expertToken = await loginAs('chuyengia@agrimentor.vn');
+  const farmerToken = await loginAs('nongdan@agrimentor.vn');
+
+  // A. Enterprise creates a demand requesting expert match, then updates its status
+  const demandRes = await reqJson('/api/demands', {
+    method: 'POST',
+    token: entToken,
+    body: {
+      company: 'Siêu thị Xanh Test',
+      crop: 'Cà chua / Dưa chuột',
+      volume: '3 tấn / tuần',
+      needsExpertMatch: true,
+      technicalNote: 'Cần Sơ kiểm >= 85%, PHI đạt chuẩn.',
+    },
+  });
+  assert.equal(demandRes.status, 201);
+  assert.equal(demandRes.data.demand.needsExpertMatch, true);
+  assert.equal(demandRes.data.demand.status, 'Đang mở');
+
+  const demandPatch = await reqJson(`/api/demands/${demandRes.data.demand.id}`, {
+    method: 'PATCH',
+    token: entToken,
+    body: { status: 'Đã đủ nguồn cung', needsExpertMatch: false },
+  });
+  assert.equal(demandPatch.status, 200);
+  assert.equal(demandPatch.data.demand.status, 'Đã đủ nguồn cung');
+  assert.equal(demandPatch.data.demand.needsExpertMatch, false);
+
+  // B. RBAC: Farmer & Enterprise cannot create expert recommendations (403)
+  const forbiddenFarmer = await reqJson('/api/recommendations', {
+    method: 'POST',
+    token: farmerToken,
+    body: { farmListingId: 'FL-03', technicalNote: 'Tự đề xuất' },
+  });
+  assert.equal(forbiddenFarmer.status, 403);
+
+  const forbiddenEnt = await reqJson('/api/recommendations', {
+    method: 'POST',
+    token: entToken,
+    body: { farmListingId: 'FL-03', technicalNote: 'Tự đề xuất' },
+  });
+  assert.equal(forbiddenEnt.status, 403);
+
+  // C. Expert creates recommendation for FL-03 -> 201
+  const recRes = await reqJson('/api/recommendations', {
+    method: 'POST',
+    token: expertToken,
+    body: {
+      demandId: 'd3',
+      farmListingId: 'FL-03',
+      suggestedVolume: '18 tấn / vụ',
+      technicalNote: 'Vùng cây ăn quả đạt Sơ kiểm 84% và đã có phiếu MRL Mức 2.',
+    },
+  });
+  assert.equal(recRes.status, 201);
+  const recId = recRes.data.recommendation.id;
+  assert.equal(recRes.data.recommendation.status, 'Chờ doanh nghiệp xem');
+
+  // D. Enterprise sends offer from recommendation -> recommendation transitions automatically
+  const offerFromRec = await reqJson('/api/offers', {
+    method: 'POST',
+    token: entToken,
+    body: {
+      offerKey: 'farm-FL-03',
+      farmListingId: 'FL-03',
+      farmName: 'Nhóm hộ Cây ăn quả Địa bàn 1',
+      batchCode: 'AM-FRUIT-2026-015',
+      cropName: 'Cây ăn quả (Cam / Bưởi)',
+      proposedPrice: '38.000đ/kg',
+      proposedVolume: '18 tấn / vụ',
+      recommendationId: recId,
+      endorsedByExpert: 'TS. Trần Văn Chuyên Gia',
+      expertNote: 'Vùng cây ăn quả đạt Sơ kiểm 84% và đã có phiếu MRL Mức 2.',
+      message: 'Đề nghị bao tiêu theo giới thiệu của chuyên gia.',
+    },
+  });
+  assert.equal(offerFromRec.status, 201);
+  assert.equal(offerFromRec.data.offer.proposedPrice, '38.000đ/kg');
+  assert.equal(offerFromRec.data.offer.endorsedByExpert, 'TS. Trần Văn Chuyên Gia');
+
+  // E. Enterprise cancels pending offer -> status becomes 'Đã hủy' and can re-send
+  const cancelRes = await reqJson(`/api/offers/${offerFromRec.data.offer.id}/cancel`, {
+    method: 'PATCH',
+    token: entToken,
+  });
+  assert.equal(cancelRes.status, 200);
+  assert.equal(cancelRes.data.status, 'Đã hủy');
+
+  const resendRes = await reqJson('/api/offers', {
+    method: 'POST',
+    token: entToken,
+    body: {
+      offerKey: 'farm-FL-03',
+      proposedPrice: '40.000đ/kg',
+      proposedVolume: '18 tấn / vụ',
+      message: 'Gửi lại đề nghị với giá mới.',
+    },
+  });
+  assert.equal(resendRes.status, 201);
+  assert.equal(resendRes.data.offer.status, 'Chờ nông dân phản hồi');
+  assert.equal(resendRes.data.offer.proposedPrice, '40.000đ/kg');
+
+  // F. Enterprise requests Level 2 MRL verification for a batch -> 201
+  const l2EntRes = await reqJson('/api/level2', {
+    method: 'POST',
+    token: entToken,
+    body: {
+      batchCode: 'AM-LEAF-2026-042',
+      farmName: 'Tổ hợp tác Thí điểm Địa bàn 2',
+      cropName: 'Rau ăn lá',
+      partnerId: 'lab1',
+      partnerName: 'Trung tâm Kiểm nghiệm Nông sản Vùng 1',
+      sampleTypes: ['Nông sản (dư lượng MRL)'],
+    },
+  });
+  assert.equal(l2EntRes.status, 201);
+  assert.match(l2EntRes.data.request.resultNote, /Doanh nghiệp/);
+
+  const boot = await reqJson('/api/bootstrap');
+  const updatedRec = boot.data.expertRecommendations.find((r) => r.id === recId);
+  assert.equal(updatedRec?.status, 'Doanh nghiệp đã gửi đề nghị');
+});

@@ -1,0 +1,1927 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  Bot,
+  Send,
+  Mic,
+  MicOff,
+  ImagePlus,
+  X,
+  AlertTriangle,
+  CheckCircle2,
+  ClipboardCheck,
+  QrCode,
+  Calendar,
+  BookOpen,
+  FlaskConical,
+  Download,
+  Printer,
+  Trash2,
+  Star,
+  UserCheck,
+  ExternalLink,
+  ShieldCheck,
+  Handshake,
+  Building2,
+  Video,
+  RotateCcw,
+} from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import {
+  PILOT_CROPS,
+  COMPLIANCE_CRITERIA,
+  BANNED_OR_RISKY_KEYWORDS,
+  EXPERT_CATEGORIES,
+  INSPECTION_PARTNERS,
+  STANDARD_GUIDES,
+} from '../../data/mockData';
+import {
+  LOG_TYPE_LABELS,
+  calculateDaysBetween,
+  getLatestSprayPhiStatus,
+  evaluateCompliance,
+  detectRiskyMaterial,
+  compressImageFile,
+  exportLogsToCsv,
+  formatViDate,
+  getOffsetIsoDate,
+  getBatchTraceUrl,
+} from '../../utils/demoStore';
+
+export default function FarmerPortal({
+  farmProfile,
+  setFarmProfile,
+  logs,
+  onAddLog,
+  onDeleteLog,
+  checkedIds,
+  setCheckedIds,
+  tickets,
+  onEscalateToExpert,
+  onRateTicket,
+  appointments,
+  onCreateAppointment,
+  level2Requests,
+  onCreateLevel2Request,
+  batches,
+  onPublishBatch,
+  onLogAiSafety,
+  onAskAi,
+  chatMessages = [],
+  setChatMessages,
+  cooperationOffers = [],
+  demands = [],
+  expertRecommendations = [],
+  onRespondOffer,
+  onOpenTrace,
+}) {
+  const [subTab, setSubTab] = useState('ai'); // ai | logs | compliance | expert | market
+
+  // M1 AI Chat state
+  const [chatInput, setChatInput] = useState('');
+  const [chatImage, setChatImage] = useState(null);
+  const [aiThinking, setAiThinking] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [speechNotice, setSpeechNotice] = useState('');
+  const [escalateNotice, setEscalateNotice] = useState('');
+  const chatFileRef = useRef(null);
+  const chatEndRef = useRef(null);
+
+  const selectedCrop =
+    PILOT_CROPS.find((c) => c.id === farmProfile.cropId) || PILOT_CROPS[0];
+  const cropAgeDays = calculateDaysBetween(farmProfile.plantingDate);
+  const currentStage =
+    selectedCrop.stages.find(
+      (s) => cropAgeDays >= s.dayStart && cropAgeDays <= s.dayEnd
+    ) || selectedCrop.stages[selectedCrop.stages.length - 1];
+
+  const phiStatus = getLatestSprayPhiStatus(logs);
+  const hasRiskyLog = logs.some((l) => Boolean(l.warning));
+  const compliance = evaluateCompliance(
+    checkedIds,
+    COMPLIANCE_CRITERIA,
+    phiStatus.phiValid,
+    hasRiskyLog
+  );
+
+  const cleanExpertDisplay = (text = '') =>
+    String(text || '')
+      .replace(/^\s*#{1,6}\s+/gm, '')
+      .replace(/^\s*\*\s+/gm, '- ')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/\*([^*\n]+)\*/g, '$1')
+      .replace(/\*/g, '')
+      .trim();
+
+  const defaultGreeting = {
+    role: 'ai',
+    text: `Chào ${farmProfile.farmName}, tôi đang theo dõi vườn ${selectedCrop.name} (${cropAgeDays} ngày tuổi · ${farmProfile.targetStandard}). Bạn cần tôi kiểm tra về phân bón, sâu bệnh hay ngày cách ly PHI hôm nay?`,
+    source: `${farmProfile.targetStandard} · ${selectedCrop.versionInfo.version}`,
+  };
+  const messages = chatMessages.length > 0 ? chatMessages : [defaultGreeting];
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages.length, aiThinking]);
+  const setMessages = (updater) => {
+    if (!setChatMessages) return;
+    setChatMessages((prev) => {
+      const base = prev.length > 0 ? prev : [defaultGreeting];
+      return typeof updater === 'function' ? updater(base) : updater;
+    });
+  };
+  const standardGuide =
+    STANDARD_GUIDES[farmProfile.targetStandard] ||
+    STANDARD_GUIDES['VietGAP (TCVN 11892-1:2017)'];
+  const [batchError, setBatchError] = useState('');
+
+  // M3 Log Form state
+  const [logForm, setLogForm] = useState({
+    date: getOffsetIsoDate(0),
+    type: 'fertilizer',
+    material: '',
+    phiDays: 7,
+    note: '',
+    imageDataUrl: null,
+  });
+  const logFileRef = useRef(null);
+
+  // M5 QR + Level 2 form state
+  const [publishedBatch, setPublishedBatch] = useState(batches[0] || null);
+  const [l2Form, setL2Form] = useState({
+    partnerId: INSPECTION_PARTNERS[0].id,
+    sampleTypes: ['Nông sản (dư lượng MRL)'],
+    expectedDate: getOffsetIsoDate(-3),
+    batchCode: batches[0]?.code || 'AM-TOM-2026-089',
+  });
+  const [l2SuccessMsg, setL2SuccessMsg] = useState('');
+
+  // M4 Appointment form state
+  const [apptForm, setApptForm] = useState({
+    category: EXPERT_CATEGORIES[1],
+    date: getOffsetIsoDate(-2),
+    timeSlot: '09:00 – 09:30',
+    note: '',
+  });
+  const [apptSuccess, setApptSuccess] = useState('');
+
+  // Speech-to-text (Web Speech API vi-VN)
+  const handleVoiceInput = () => {
+    setSpeechNotice('');
+    const SpeechRec =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setSpeechNotice(
+        'Trình duyệt hiện tại chưa hỗ trợ Web Speech API (khuyên dùng Chrome/Edge để nhập giọng nói tiếng Việt).'
+      );
+      return;
+    }
+    try {
+      const recognition = new SpeechRec();
+      recognition.lang = 'vi-VN';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      setIsListening(true);
+      recognition.onresult = (event) => {
+        const transcript = event.results?.[0]?.[0]?.transcript || '';
+        setChatInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+      };
+      recognition.onerror = () => {
+        setSpeechNotice('Không thu được giọng nói. Vui lòng kiểm tra quyền micro hoặc nhập văn bản.');
+        setIsListening(false);
+      };
+      recognition.onend = () => setIsListening(false);
+      recognition.start();
+    } catch {
+      setIsListening(false);
+      setSpeechNotice('Không thể khởi tạo micro trên thiết bị này.');
+    }
+  };
+
+  const handleChatImagePick = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressed = await compressImageFile(file);
+      setChatImage(compressed);
+    } catch {
+      setSpeechNotice('Không thể đọc ảnh đã chọn.');
+    }
+    e.target.value = '';
+  };
+
+  const sendQuestion = async (rawText, customImage = null) => {
+    const q = String(rawText || '').trim();
+    if ((!q && !customImage) || aiThinking) return;
+
+    const queryText = q || 'Nhờ kiểm tra triệu chứng lá cây qua ảnh đính kèm.';
+    const attachedImg = customImage;
+    setMessages((prev) => [
+      ...prev,
+      { role: 'user', text: queryText, imageDataUrl: attachedImg },
+    ]);
+    setChatInput('');
+    setChatImage(null);
+    setAiThinking(true);
+    const startedAt = Date.now();
+    const waitMinThinking = async () => {
+      const elapsed = Date.now() - startedAt;
+      if (elapsed < 650) {
+        await new Promise((resolve) => setTimeout(resolve, 650 - elapsed));
+      }
+    };
+
+    try {
+      if (onAskAi) {
+        const apiRes = await onAskAi({
+          question: queryText,
+          cropId: selectedCrop.id,
+          cropName: selectedCrop.name,
+          cropAgeDays,
+          targetStandard: farmProfile.targetStandard,
+          phiStatus,
+          imageDataUrl: attachedImg,
+          history: messages.slice(-6).map((m) => ({ role: m.role, text: m.text })),
+        });
+        if (apiRes && apiRes.answer) {
+          await waitMinThinking();
+          setMessages((prev) => [
+            ...prev,
+            {
+              role: 'ai',
+              text: cleanExpertDisplay(apiRes.answer),
+              source: apiRes.source,
+              isRisky: apiRes.isRisky,
+              mode: apiRes.mode,
+            },
+          ]);
+          return;
+        }
+      }
+
+      const riskyKeyword = detectRiskyMaterial(queryText, BANNED_OR_RISKY_KEYWORDS);
+      const lower = queryText.toLowerCase();
+      const isOffTopicLocal =
+        !attachedImg &&
+        (/(viết văn|tả mẹ|tả bố|tả cha|tả người|tả cảnh|làm thơ|kể chuyện|viết truyện|viết code|lập trình|python|javascript|giải toán|bóng đá|nấu ăn|tóm tắt phim|chơi game)/i.test(lower) ||
+          !/cây|trồng|vườn|ruộng|đất|nước|tưới|giống|cà chua|dưa|rau|cam|bưởi|lá|quả|phân|đạm|urê|npk|vôi|thuốc|bvtv|sâu|bệnh|nấm|đốm|bọ|rầy|phi|cách ly|mrl|gap|tcvn|qcvn|nhật ký|sơ kiểm|kiểm định|qr|mã lô|thu hoạch|chuyên gia|doanh nghiệp|tuần này|giai đoạn|phun|bón|mặn|ph|chào|cảm ơn/i.test(lower));
+
+      let aiText = '';
+      let source = `${farmProfile.targetStandard} · ${currentStage.stage.split(':')[0]}`;
+      let riskLevel = 'Thấp';
+      let isRisky = false;
+
+      if (riskyKeyword) {
+        aiText = `Bạn tuyệt đối không dùng "${riskyKeyword}" cho vườn đang canh tác theo chuẩn VietGAP/GAP. Hoạt chất này nằm trong nhóm cấm hoặc ngoài danh mục được phép, nếu phun sẽ làm rớt kiểm định dư lượng MRL và khóa mã QR lô hàng.\n\nBạn chuyển sang dùng bẫy dính vàng hoặc chế phẩm sinh học trong danh mục (Bt, nấm xanh Metarhizium hoặc dầu Neem), rồi bấm "Hỏi Chuyên gia thật" để kỹ sư hướng dẫn xử lý thay thế an toàn.`;
+        source = 'TCVN 11892-1:2017 · Mục 4.6 (Chặn vật tư cấm)';
+        riskLevel = 'Cao';
+        isRisky = true;
+      } else if (isOffTopicLocal) {
+        aiText =
+          'Tôi chỉ hỗ trợ tư vấn kỹ thuật trồng trọt, chăm sóc cây trồng, phòng trừ sâu bệnh, thời gian cách ly PHI, tiêu chuẩn GAP và truy xuất nguồn gốc nông sản. Bạn hãy đặt câu hỏi liên quan đến vườn trồng hoặc nhật ký canh tác để tôi hỗ trợ nhé.';
+        source = 'Phạm vi tư vấn AgriMentor (Chuyên ngành nông học)';
+      } else if (
+        lower.includes('thuốc') ||
+        lower.includes('liều') ||
+        lower.includes('sâu') ||
+        lower.includes('bệnh') ||
+        attachedImg
+      ) {
+        const phiNote = phiStatus.hasSpray
+          ? `Theo nhật ký, lần phun gần nhất đã cách đây ${phiStatus.daysSinceLastSpray} ngày (cần tối thiểu ${phiStatus.requiredPhi} ngày cách ly).`
+          : 'Vườn chưa ghi nhận lần phun thuốc BVTV nào gần đây nên thuận lợi cho xử lý sinh học.';
+        aiText = `Với ${selectedCrop.name} ở giai đoạn ${cropAgeDays} ngày tuổi, bạn ưu tiên làm theo 2 bước sau:\n1. Tỉa bỏ lá già, lá nhiễm nặng mang ra khỏi luống và treo bẫy dính vàng để giảm áp lực dịch hại.\n2. Nếu cần phun, chỉ dùng chế phẩm sinh học (Bt, Abamectin hoặc dầu Neem) với thời gian cách ly PHI 5–7 ngày. ${phiNote}\n\n${
+          attachedImg
+            ? 'Tôi đã nhận ảnh lá bạn gửi; nếu vết bệnh lan nhanh quá 10% luống, hãy bấm "Hỏi Chuyên gia thật" để kỹ sư xem ảnh trực tiếp.'
+            : 'Nếu bệnh lan nhanh hoặc cần kê đơn chi tiết theo tình trạng luống, bạn bấm "Hỏi Chuyên gia thật" nhé.'
+        }`;
+        source = 'TCVN 11892-1:2017 · Mục 4.6 & 4.6.5';
+        riskLevel = 'Trung bình';
+        isRisky = true;
+      } else if (queryText.length < 18) {
+        aiText = `Để bắt đúng tình trạng của vườn ${selectedCrop.name} (${cropAgeDays} ngày tuổi), bạn kiểm tra giúp tôi 3 điểm sau:\n1. Triệu chứng đang nằm ở lá gốc, ngọn non hay trên quả?\n2. Ba ngày vừa rồi ruộng có mưa ẩm kéo dài hay tưới vào chiều tối không?\n3. Đợt bón phân hoặc phun thuốc gần nhất cách đây mấy ngày?`;
+        source = `${farmProfile.targetStandard} · Tư vấn trực tiếp`;
+      } else if (lower.includes('phân') || lower.includes('tưới')) {
+        aiText = `Ở giai đoạn hiện tại (${currentStage.stage}), bạn chú ý: ${currentStage.action}\n\nYêu cầu kỹ thuật cần giữ là: ${currentStage.tech} Nhớ chụp lại hóa đơn vật tư và ghi vào sổ nhật ký tuần.`;
+        source = 'TCVN 11892-1:2017 · Mục 4.4 & QCVN 08-MT';
+      } else {
+        aiText = `Việc cần ưu tiên trong tuần này (${currentStage.stage}): ${currentStage.action}\n\nĐiểm quan trọng cần giữ chuẩn: ${currentStage.rule}`;
+      }
+
+      await waitMinThinking();
+      setMessages((prev) => [
+        ...prev,
+        { role: 'ai', text: cleanExpertDisplay(aiText), source, isRisky, mode: 'rag-local' },
+      ]);
+
+      if (riskLevel !== 'Thấp') {
+        onLogAiSafety({
+          crop: selectedCrop.name,
+          question: queryText,
+          aiResponse: aiText,
+          riskLevel,
+          source,
+        });
+      }
+    } finally {
+      setAiThinking(false);
+    }
+  };
+
+  const handleSendChat = async (e) => {
+    e.preventDefault();
+    await sendQuestion(chatInput, chatImage);
+  };
+
+  const quickQuestions = [
+    'Tuần này cần làm gì?',
+    'Lá cà chua có đốm nâu, xử lý sinh học thế nào?',
+    'Còn bao nhiêu ngày nữa đủ cách ly PHI?',
+    'Có phun được Chlorpyrifos không?',
+  ];
+
+  const handleEscalate = () => {
+    const lastUserMsg = [...messages].reverse().find((m) => m.role === 'user');
+    onEscalateToExpert({
+      farmer: farmProfile.farmName,
+      crop: `${selectedCrop.name} (Ngày ${cropAgeDays})`,
+      question:
+        lastUserMsg?.text ||
+        `Yêu cầu tư vấn trực tiếp cho ${selectedCrop.name} ngày ${cropAgeDays}`,
+      imageDataUrl: lastUserMsg?.imageDataUrl || null,
+    });
+    setEscalateNotice('Đã gửi câu hỏi tới Chuyên gia (phản hồi trong 24h).');
+  };
+
+  // M3 Log submission
+  const liveMaterialWarning = detectRiskyMaterial(
+    `${logForm.material} ${logForm.note}`,
+    BANNED_OR_RISKY_KEYWORDS
+  );
+
+  const handleLogImagePick = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const compressed = await compressImageFile(file);
+      setLogForm((prev) => ({ ...prev, imageDataUrl: compressed }));
+    } catch {
+      // Bỏ qua nếu ảnh lỗi
+    }
+    e.target.value = '';
+  };
+
+  const handleSubmitLog = (e) => {
+    e.preventDefault();
+    if (!logForm.material.trim()) return;
+    const now = new Date();
+    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(
+      now.getMinutes()
+    ).padStart(2, '0')}`;
+    onAddLog({
+      date: logForm.date,
+      type: logForm.type,
+      material: logForm.material.trim(),
+      phiDays: logForm.type === 'pesticide' ? Number(logForm.phiDays) || 7 : 0,
+      note: logForm.note.trim(),
+      imageDataUrl: logForm.imageDataUrl,
+      createdAt: `${logForm.date} ${timeStr}`,
+      warning: liveMaterialWarning
+        ? `Phát hiện vật tư rủi ro/cấm: ${liveMaterialWarning}`
+        : null,
+    });
+    setLogForm({
+      date: getOffsetIsoDate(0),
+      type: 'fertilizer',
+      material: '',
+      phiDays: 7,
+      note: '',
+      imageDataUrl: null,
+    });
+  };
+
+  const handleSimulateRecentSpray = () => {
+    onAddLog({
+      date: getOffsetIsoDate(0),
+      type: 'pesticide',
+      material: 'Chế phẩm thử nghiệm (vừa phun hôm nay)',
+      phiDays: 7,
+      note: 'Bản ghi test tự động khóa QR khi chưa đủ 7 ngày cách ly PHI.',
+      imageDataUrl: null,
+      createdAt: `${getOffsetIsoDate(0)} 08:00`,
+      warning: null,
+    });
+  };
+
+  const toggleCriterion = (id) => {
+    setCheckedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleGenerateQrBatch = async () => {
+    if (!compliance.qrUnlocked) return;
+    setBatchError('');
+    const code = `AM-${selectedCrop.id.toUpperCase().slice(0, 4)}-2026-${String(
+      Math.floor(100 + Math.random() * 899)
+    )}`;
+    const secretPin = String(Math.floor(100000 + Math.random() * 899999));
+    const newBatch = {
+      code,
+      secretPin,
+      productName: `${selectedCrop.name} (${farmProfile.targetStandard.split(' ')[0]}) — Lô mới`,
+      farm: farmProfile.farmName,
+      region: farmProfile.region,
+      standard: farmProfile.targetStandard,
+      harvestDate: formatViDate(getOffsetIsoDate(0)),
+      lastSprayDate: phiStatus.lastSprayLog
+        ? formatViDate(phiStatus.lastSprayLog.date)
+        : 'Không phun thuốc',
+      phiDaysRequired: phiStatus.requiredPhi || 7,
+      phiDaysActual: phiStatus.daysSinceLastSpray,
+      complianceScore: compliance.totalScore,
+      labStatus: `Đã hoàn tất Sơ kiểm Mức 1 (${compliance.totalScore}%)`,
+      scanCount: 0,
+      logs: logs.slice(0, 5).map((l) => ({
+        date: formatViDate(l.date),
+        event: `${LOG_TYPE_LABELS[l.type] || l.type}: ${l.material}${l.note ? ` — ${l.note}` : ''}`,
+        imageDataUrl: l.imageDataUrl,
+      })),
+    };
+    const res = await onPublishBatch(newBatch, {
+      cropId: selectedCrop.id,
+      cropName: selectedCrop.name,
+      areaHa: Number(farmProfile.areaHa) || 0.5,
+      complianceScore: compliance.totalScore,
+      phiValid: phiStatus.phiValid,
+    });
+    if (res && !res.ok) {
+      setBatchError(res.error || 'Không thể sinh mã QR do chưa đạt điều kiện Sơ kiểm.');
+      return;
+    }
+    setPublishedBatch(newBatch);
+    setL2Form((prev) => ({ ...prev, batchCode: code }));
+  };
+
+  const toggleSampleType = (label) => {
+    setL2Form((prev) => {
+      const exists = prev.sampleTypes.includes(label);
+      return {
+        ...prev,
+        sampleTypes: exists
+          ? prev.sampleTypes.filter((x) => x !== label)
+          : [...prev.sampleTypes, label],
+      };
+    });
+  };
+
+  const handleSubmitLevel2 = (e) => {
+    e.preventDefault();
+    if (l2Form.sampleTypes.length === 0) return;
+    const partner =
+      INSPECTION_PARTNERS.find((p) => p.id === l2Form.partnerId) ||
+      INSPECTION_PARTNERS[0];
+    onCreateLevel2Request({
+      batchCode: l2Form.batchCode,
+      farmName: farmProfile.farmName,
+      cropName: selectedCrop.name,
+      partnerId: partner.id,
+      partnerName: partner.name,
+      sampleTypes: l2Form.sampleTypes,
+      expectedDate: l2Form.expectedDate,
+    });
+    setL2SuccessMsg(
+      `Đã gửi tờ khai kiểm định Mức 2 tới ${partner.name} (qua hàng đợi điều phối Admin).`
+    );
+  };
+
+  const handleSubmitAppointment = (e) => {
+    e.preventDefault();
+    const nextNum = appointments.length + 1;
+    const queueNumber = `STT #${String(nextNum).padStart(2, '0')}`;
+    onCreateAppointment({
+      queueNumber,
+      farmer: farmProfile.farmName,
+      category: apptForm.category,
+      date: apptForm.date,
+      timeSlot: apptForm.timeSlot,
+      note: apptForm.note.trim() || 'Tư vấn kỹ thuật canh tác chuẩn GAP.',
+    });
+    setApptSuccess(`Đã đặt lịch thành công! Số thứ tự chờ của bạn là ${queueNumber}.`);
+    setApptForm((prev) => ({ ...prev, note: '' }));
+  };
+
+  const activeQrBatch = publishedBatch || batches[0];
+  const pendingOffersCount = cooperationOffers.filter(
+    (o) => o.status === 'Chờ nông dân phản hồi'
+  ).length;
+
+  return (
+    <div className="space-y-5">
+      {/* Guided 4-step farmer journey bar */}
+      <div className="rounded-xl border border-[var(--hairline)] bg-[#EFF7F0]/75 p-3.5">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-extrabold uppercase tracking-wide text-emerald-900">
+            Hành trình 4 việc hôm nay · {selectedCrop.name} ({cropAgeDays} ngày)
+          </span>
+          <span className="text-xs font-semibold text-slate-600">
+            Chạm từng bước để đi thẳng tới mục cần làm
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+          {[
+            {
+              step: 'Bước 1',
+              title: 'Hỏi AI & Xem việc tuần',
+              status: currentStage.stage.split(':')[0],
+              tab: 'ai',
+              ok: true,
+            },
+            {
+              step: 'Bước 2',
+              title: 'Ghi Nhật ký & Cách ly PHI',
+              status: phiStatus.phiValid
+                ? `${logs.length} dòng · PHI Đạt`
+                : `Chưa đủ PHI (${phiStatus.daysSinceLastSpray}/${phiStatus.requiredPhi} ngày)`,
+              tab: 'logs',
+              ok: phiStatus.phiValid && !hasRiskyLog,
+            },
+            {
+              step: 'Bước 3',
+              title: 'Sơ kiểm & Xuất mã QR',
+              status: compliance.qrUnlocked
+                ? `${compliance.totalScore}% · QR Đã mở`
+                : `${compliance.totalScore}% · QR Đang khóa`,
+              tab: 'compliance',
+              ok: compliance.qrUnlocked,
+            },
+            {
+              step: 'Bước 4',
+              title: 'Chuyên gia & Doanh nghiệp',
+              status:
+                pendingOffersCount > 0
+                  ? `${pendingOffersCount} đề nghị thu mua mới`
+                  : `${tickets.length} câu hỏi · ${cooperationOffers.length} kết nối`,
+              tab: pendingOffersCount > 0 ? 'market' : 'expert',
+              ok: true,
+            },
+          ].map((item) => (
+            <button
+              key={item.step}
+              type="button"
+              onClick={() => setSubTab(item.tab)}
+              className={`rounded-xl border p-3 text-left transition ${
+                subTab === item.tab
+                  ? 'border-emerald-600 bg-white ring-1 ring-emerald-500 shadow-sm'
+                  : 'border-slate-200 bg-white/80 hover:border-emerald-300 hover:bg-white'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] font-extrabold uppercase text-emerald-700">
+                  {item.step}
+                </span>
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    item.ok ? 'bg-emerald-500' : 'bg-rose-500'
+                  }`}
+                />
+              </div>
+              <div className="mt-0.5 text-sm font-bold text-slate-900">
+                {item.title}
+              </div>
+              <div
+                className={`mt-0.5 text-xs font-semibold ${
+                  item.ok ? 'text-slate-600' : 'text-rose-700'
+                }`}
+              >
+                {item.status}
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Sub-navigation tabs */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+        {[
+          { id: 'ai', label: '1. Hỏi AI & Lộ trình', icon: Bot },
+          { id: 'logs', label: `2. Ghi Nhật ký (${logs.length})`, icon: BookOpen },
+          { id: 'compliance', label: `3. Sơ kiểm & QR (${compliance.totalScore}%)`, icon: ClipboardCheck },
+          { id: 'expert', label: `4. Chuyên gia (${tickets.length})`, icon: UserCheck },
+          { id: 'market', label: `5. Doanh nghiệp (${cooperationOffers.length})`, icon: Handshake },
+        ].map((t) => {
+          const Icon = t.icon;
+          const active = subTab === t.id;
+          return (
+            <button
+              key={t.id}
+              onClick={() => setSubTab(t.id)}
+              className={`relative flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-bold transition ${
+                active
+                  ? 'border-emerald-600 text-emerald-900 shadow-sm'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              {active && (
+                <motion.span
+                  layoutId="farmer-tab-pill"
+                  transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                  className="absolute inset-0 rounded-xl bg-emerald-50 ring-1 ring-emerald-500"
+                />
+              )}
+              <Icon className="relative z-10 h-4 w-4 shrink-0" />
+              <span className="relative z-10 truncate">{t.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={subTab}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.18, ease: 'easeOut' }}
+        >
+
+      {/* TAB 1: M1 AI + M2 ROADMAP */}
+      {subTab === 'ai' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* M2 Roadmap */}
+          <div className="lg:col-span-6 space-y-4">
+            <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-soft space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">
+                    M2. Lộ trình canh tác chuẩn
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    Phiên bản {selectedCrop.versionInfo.version} · Thẩm định: {selectedCrop.versionInfo.reviewers} · Hiệu lực {selectedCrop.versionInfo.effectiveDate}
+                  </p>
+                </div>
+                <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                  Cây {cropAgeDays} ngày tuổi
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-[#4A6355] mb-1">
+                    Loại cây trồng đang canh tác
+                  </label>
+                  <select
+                    value={farmProfile.cropId}
+                    onChange={(e) => {
+                      const nextCrop = PILOT_CROPS.find((c) => c.id === e.target.value);
+                      setFarmProfile((prev) => ({
+                        ...prev,
+                        cropId: e.target.value,
+                        targetStandard: nextCrop?.standards[0] || prev.targetStandard,
+                      }));
+                    }}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-emerald-900"
+                  >
+                    {PILOT_CROPS.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#4A6355] mb-1">
+                    Tiêu chuẩn canh tác mục tiêu
+                  </label>
+                  <select
+                    value={farmProfile.targetStandard}
+                    onChange={(e) =>
+                      setFarmProfile((prev) => ({ ...prev, targetStandard: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800"
+                  >
+                    {selectedCrop.standards.map((std) => (
+                      <option key={std} value={std}>{std}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Standard-specific requirements box */}
+              <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3.5 text-sm space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <span className="font-bold text-teal-900">
+                    Yêu cầu riêng: {farmProfile.targetStandard}
+                  </span>
+                  <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-teal-800 border border-teal-200">
+                    {standardGuide.badge}
+                  </span>
+                </div>
+                <p className="text-slate-700">{standardGuide.focus}</p>
+                <ul className="list-disc pl-4 space-y-1 text-slate-700">
+                  {standardGuide.requirements.map((req, rIdx) => (
+                    <li key={rIdx}>{req}</li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Active weekly reminder */}
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-950 space-y-1">
+                <div className="font-bold text-emerald-800">
+                  Nhắc việc tuần này ({currentStage.stage}):
+                </div>
+                <div>{currentStage.action}</div>
+                <div className="font-semibold text-teal-700">
+                  Kiểm soát: {currentStage.rule}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {selectedCrop.stages.map((st, idx) => {
+                  const isCurrent = st.stage === currentStage.stage;
+                  return (
+                    <div
+                      key={idx}
+                      className={`rounded-xl border p-3 text-xs space-y-1 ${
+                        isCurrent
+                          ? 'border-emerald-500 bg-emerald-50/70 ring-1 ring-emerald-400'
+                          : 'border-slate-200 bg-slate-50/60'
+                      }`}
+                    >
+                      <div className="font-bold text-slate-900 flex items-center justify-between gap-1">
+                        <span>{st.stage}</span>
+                        {isCurrent && (
+                          <span className="shrink-0 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] text-white">
+                            Hiện tại
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-slate-600">{st.action}</div>
+                      <div className="text-[11px] font-medium text-teal-700">
+                        {st.tech}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* M1 AI Assistant */}
+          <div className="lg:col-span-6">
+            <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-soft flex flex-col h-full">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2">
+                  <Bot className="h-5 w-5 text-emerald-600" />
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">
+                      M1. Trợ lý AI "Chuyên gia số"
+                    </h2>
+                    <div className="text-[11px] text-emerald-700">
+                      Ngữ cảnh: {selectedCrop.name} · {cropAgeDays} ngày · PHI {phiStatus.phiValid ? 'Đạt' : 'Chưa đủ'}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setChatMessages && setChatMessages([defaultGreeting])}
+                    title="Làm mới hội thoại AI"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" /> Mới
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleEscalate}
+                    className="rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100"
+                  >
+                    Hỏi Chuyên gia thật →
+                  </button>
+                </div>
+              </div>
+
+              {escalateNotice && (
+                <div className="mt-2 flex items-center justify-between rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900 border border-amber-200">
+                  <span>{escalateNotice}</span>
+                  <button
+                    onClick={() => setSubTab('expert')}
+                    className="font-bold underline ml-2 shrink-0"
+                  >
+                    Xem ticket
+                  </button>
+                </div>
+              )}
+
+              <div className="my-3 h-72 overflow-y-auto space-y-3 pr-1">
+                {messages.map((m, i) => (
+                  <motion.div
+                    key={i}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.18, ease: 'easeOut' }}
+                    className={`max-w-[90%] rounded-2xl p-3 text-sm space-y-2 ${
+                      m.role === 'user'
+                        ? 'ml-auto bg-emerald-600 text-white'
+                        : 'bg-slate-100 text-slate-800'
+                    }`}
+                  >
+                    {m.imageDataUrl && (
+                      <img
+                        src={m.imageDataUrl}
+                        alt="Ảnh cây trồng đính kèm"
+                        className="max-h-36 rounded-xl object-cover border border-white/20"
+                      />
+                    )}
+                    <p className="leading-relaxed whitespace-pre-line">
+                      {m.role === 'ai' ? cleanExpertDisplay(m.text) : m.text}
+                    </p>
+                    {m.source && (
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-emerald-800">
+                        <span>Nguồn duyệt: {m.source}</span>
+                        {m.mode === 'gemini-rag' ? (
+                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                            Chuyên gia số RAG
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                            Kho tri thức cục bộ
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </motion.div>
+                ))}
+                {aiThinking && (
+                  <div className="inline-flex items-center gap-2.5 rounded-2xl border border-emerald-100 bg-emerald-50/70 px-3.5 py-2.5 text-xs font-medium text-emerald-900">
+                    <span className="inline-flex items-center gap-1">
+                      <span className="h-2 w-2 rounded-full bg-[#1B873F] animate-bounce" style={{ animationDelay: '0ms' }} />
+                      <span className="h-2 w-2 rounded-full bg-[#1B873F] animate-bounce" style={{ animationDelay: '150ms' }} />
+                      <span className="h-2 w-2 rounded-full bg-[#1B873F] animate-bounce" style={{ animationDelay: '300ms' }} />
+                    </span>
+                    <span>Chuyên gia số đang phân tích & tra cứu tiêu chuẩn...</span>
+                  </div>
+                )}
+                <div ref={chatEndRef} />
+              </div>
+
+              {chatImage && (
+                <div className="mb-2 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-2 text-xs">
+                  <img
+                    src={chatImage}
+                    alt="Xem trước"
+                    className="h-10 w-10 rounded-lg object-cover"
+                  />
+                  <span className="text-emerald-900 font-medium flex-1">
+                    Đã đính kèm ảnh cây trồng
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setChatImage(null)}
+                    className="rounded-lg p-1 text-slate-500 hover:bg-white"
+                    aria-label="Xóa ảnh"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+
+              {/* One-tap quick questions */}
+              <div className="mb-2.5 flex flex-wrap gap-1.5">
+                {quickQuestions.map((qText) => (
+                  <button
+                    key={qText}
+                    type="button"
+                    disabled={aiThinking}
+                    onClick={() => sendQuestion(qText)}
+                    className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
+                      qText.includes('Chlorpyrifos')
+                        ? 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100'
+                        : 'border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:bg-emerald-100'
+                    }`}
+                  >
+                    {qText}
+                  </button>
+                ))}
+              </div>
+
+              <form onSubmit={handleSendChat} className="flex items-center gap-1.5">
+                <input
+                  ref={chatFileRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleChatImagePick}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => chatFileRef.current?.click()}
+                  title="Tải ảnh cây trồng"
+                  className="rounded-xl border border-slate-200 p-2.5 text-slate-600 hover:bg-slate-50"
+                >
+                  <ImagePlus className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleVoiceInput}
+                  title="Nhập bằng giọng nói tiếng Việt"
+                  className={`rounded-xl border p-2.5 ${
+                    isListening
+                      ? 'border-rose-300 bg-rose-50 text-rose-600 animate-pulse'
+                      : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                </button>
+                <input
+                  type="text"
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  placeholder={
+                    isListening
+                      ? 'Đang nghe giọng nói tiếng Việt...'
+                      : 'Hỏi về phân bón, thuốc BVTV, cách ly PHI...'
+                  }
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="rounded-xl bg-emerald-600 px-3.5 py-2.5 text-white hover:bg-emerald-700"
+                  aria-label="Gửi câu hỏi"
+                >
+                  <Send className="h-4 w-4" />
+                </button>
+              </form>
+
+              {speechNotice && (
+                <p className="mt-1.5 text-[11px] text-amber-700">{speechNotice}</p>
+              )}
+
+              <p className="mt-2.5 text-[11px] text-slate-500">
+                Lưu ý minh bạch: Đây là trợ lý tham khảo dựa trên kho tri thức đã duyệt, không thay thế chuyên gia người thật và không thay thế chứng nhận chính thức.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: M3 FARMING LOGS */}
+      {subTab === 'logs' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="lg:col-span-5">
+            <form
+              onSubmit={handleSubmitLog}
+              className="rounded-2xl border border-black/5 bg-white p-5 shadow-soft space-y-3.5"
+            >
+              <h2 className="text-base font-bold text-slate-900">
+                M3. Ghi Nhật ký canh tác điện tử
+              </h2>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Ngày thực hiện
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={logForm.date}
+                    onChange={(e) =>
+                      setLogForm((prev) => ({ ...prev, date: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Loại hoạt động
+                  </label>
+                  <select
+                    value={logForm.type}
+                    onChange={(e) =>
+                      setLogForm((prev) => ({ ...prev, type: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold"
+                  >
+                    {Object.entries(LOG_TYPE_LABELS).map(([k, label]) => (
+                      <option key={k} value={k}>{label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Tên vật tư / Giống / Hoạt chất *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={logForm.material}
+                  onChange={(e) =>
+                    setLogForm((prev) => ({ ...prev, material: e.target.value }))
+                  }
+                  placeholder="Vd: Chế phẩm Bt, NPK vi sinh, Giống F1..."
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
+
+              {logForm.type === 'pesticide' && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Thời gian cách ly yêu cầu — PHI (ngày)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={60}
+                    value={logForm.phiDays}
+                    onChange={(e) =>
+                      setLogForm((prev) => ({
+                        ...prev,
+                        phiDays: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Ghi chú thao tác & liều lượng
+                </label>
+                <textarea
+                  rows={2}
+                  value={logForm.note}
+                  onChange={(e) =>
+                    setLogForm((prev) => ({ ...prev, note: e.target.value }))
+                  }
+                  placeholder="Ghi chú khu vực luống, thời tiết..."
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
+
+              {liveMaterialWarning && (
+                <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
+                  <span>
+                    <strong>Cảnh báo vật tư không đạt chuẩn:</strong> Phát hiện từ khóa "{liveMaterialWarning}". Theo TCVN 11892-1:2017, không được sử dụng phân tươi hoặc thuốc ngoài danh mục.
+                  </span>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  ref={logFileRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleLogImagePick}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => logFileRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <ImagePlus className="h-4 w-4" /> Đính kèm ảnh hiện trường
+                </button>
+                {logForm.imageDataUrl && (
+                  <span className="text-xs font-semibold text-emerald-700">
+                    ✓ Đã gắn ảnh
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                className="w-full rounded-lg bg-[#1B873F] py-2.5 text-sm font-semibold text-white hover:bg-[#156B32]"
+              >
+                Lưu dòng nhật ký (tự động cập nhật PHI)
+              </button>
+            </form>
+          </div>
+
+          {/* Log List + PHI auto status + Export */}
+          <div className="lg:col-span-7 space-y-4">
+            <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-soft space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">
+                    Sổ nhật ký vùng trồng ({logs.length} bản ghi)
+                  </h2>
+                  <p className="text-xs text-slate-500">{farmProfile.farmName}</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => exportLogsToCsv(logs, farmProfile)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Xuất CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    <Printer className="h-3.5 w-3.5" /> In / PDF
+                  </button>
+                </div>
+              </div>
+
+              {/* Auto PHI Status Banner */}
+              <div
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-xs ${
+                  phiStatus.phiValid
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                    : 'border-rose-200 bg-rose-50 text-rose-900'
+                }`}
+              >
+                <div>
+                  <strong>Trạng thái PHI tự động:</strong>{' '}
+                  {phiStatus.hasSpray
+                    ? phiStatus.phiValid
+                      ? `Đạt cách ly (${phiStatus.daysSinceLastSpray}/${phiStatus.requiredPhi} ngày từ lần phun ${formatViDate(phiStatus.lastSprayLog.date)}).`
+                      : `Chưa đủ cách ly (${phiStatus.daysSinceLastSpray}/${phiStatus.requiredPhi} ngày) — Hệ thống đang khóa QR!`
+                    : 'Chưa phát sinh lần phun thuốc BVTV nào.'}
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSimulateRecentSpray}
+                  className="rounded-lg border border-current px-2.5 py-1 text-[11px] font-bold hover:opacity-80"
+                >
+                  Thử ghi phun hôm nay (test khóa QR)
+                </button>
+              </div>
+
+              <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+                {logs.map((item) => (
+                  <div
+                    key={item.id}
+                    className="rounded-xl border border-slate-200 p-3.5 text-xs space-y-1.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-bold text-emerald-800">
+                          {LOG_TYPE_LABELS[item.type] || item.type}
+                        </span>
+                        <span className="font-bold text-slate-900">
+                          {formatViDate(item.date)}
+                        </span>
+                        {item.type === 'pesticide' && (
+                          <span className="rounded bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">
+                            PHI {item.phiDays} ngày
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteLog(item.id)}
+                        className="text-slate-400 hover:text-rose-600"
+                        title="Xóa dòng nhật ký"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <div className="text-sm font-semibold text-slate-900">
+                      {item.material}
+                    </div>
+                    {item.note && <p className="text-slate-600">{item.note}</p>}
+                    {item.warning && (
+                      <div className="rounded-lg bg-rose-50 px-2.5 py-1 text-rose-700 font-semibold">
+                        ⚠ {item.warning}
+                      </div>
+                    )}
+                    {item.imageDataUrl && (
+                      <img
+                        src={item.imageDataUrl}
+                        alt="Ảnh nhật ký"
+                        className="h-20 w-32 rounded-lg border border-slate-200 object-cover"
+                      />
+                    )}
+                    <div className="text-[10px] text-slate-400">
+                      Ghi nhận lúc: {item.createdAt}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: M5 COMPLIANCE LEVEL 1, LEVEL 2 & QR */}
+      {subTab === 'compliance' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Left: Farm profile + 10 Criteria */}
+          <div className="lg:col-span-7 space-y-5">
+            <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-soft space-y-3">
+              <h2 className="text-base font-bold text-slate-900">
+                Hồ sơ hộ / vùng trồng thí điểm
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">
+                    Tên hộ / Hợp tác xã
+                  </label>
+                  <input
+                    type="text"
+                    value={farmProfile.farmName}
+                    onChange={(e) =>
+                      setFarmProfile((p) => ({ ...p, farmName: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">
+                    Địa bàn thí điểm
+                  </label>
+                  <select
+                    value={farmProfile.region}
+                    onChange={(e) =>
+                      setFarmProfile((p) => ({ ...p, region: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2"
+                  >
+                    <option value="Địa bàn thí điểm 1">Địa bàn thí điểm 1</option>
+                    <option value="Địa bàn thí điểm 2">Địa bàn thí điểm 2</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">
+                    Diện tích (ha)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0.1"
+                    value={farmProfile.areaHa}
+                    onChange={(e) =>
+                      setFarmProfile((p) => ({ ...p, areaHa: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">
+                    Ngày xuống giống
+                  </label>
+                  <input
+                    type="date"
+                    value={farmProfile.plantingDate}
+                    onChange={(e) =>
+                      setFarmProfile((p) => ({ ...p, plantingDate: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-soft space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-bold text-slate-900">
+                  M5. Sơ kiểm Mức 1 (TCVN 11892-1:2017)
+                </h2>
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-extrabold ${
+                    compliance.qrUnlocked
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-rose-100 text-rose-800'
+                  }`}
+                >
+                  {compliance.totalScore}% điểm
+                </span>
+              </div>
+
+              <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+                {COMPLIANCE_CRITERIA.map((c) => {
+                  const checked = checkedIds.includes(c.id);
+                  return (
+                    <label
+                      key={c.id}
+                      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${
+                        checked
+                          ? 'border-emerald-200 bg-emerald-50/40'
+                          : 'border-rose-200 bg-rose-50/40'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleCriterion(c.id)}
+                        className="mt-1 h-4 w-4 accent-emerald-600"
+                      />
+                      <div>
+                        <span className="font-medium text-slate-800">{c.label}</span>
+                        <span className="ml-1.5 text-xs font-bold text-slate-500">
+                          ({c.weight}% {c.mandatory ? '· Điểm liệt' : ''})
+                        </span>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+
+              {compliance.mandatoryFailed.length > 0 && (
+                <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
+                  <span>
+                    Vi phạm {compliance.mandatoryFailed.length} tiêu chí bắt buộc (điểm liệt) — Chưa đạt an toàn thực phẩm, khóa xuất QR!
+                  </span>
+                </div>
+              )}
+              {!phiStatus.phiValid && (
+                <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
+                  <span>
+                    Chưa đủ thời gian cách ly PHI ({phiStatus.daysSinceLastSpray}/{phiStatus.requiredPhi} ngày) — Khóa xuất mã QR!
+                  </span>
+                </div>
+              )}
+              {hasRiskyLog && (
+                <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
+                  <span>
+                    Nhật ký đang ghi nhận vật tư cấm/ngoài danh mục — Hệ thống tự động khóa xuất mã QR cho đến khi xử lý!
+                  </span>
+                </div>
+              )}
+              {batchError && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800">
+                  {batchError}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Right: QR Output + Level 2 Partner Inspection */}
+          <div className="lg:col-span-5 space-y-5">
+            {/* QR Box */}
+            <div className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-soft space-y-4">
+              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <QrCode className="h-5 w-5 text-emerald-600" />
+                <span>Xuất mã QR truy xuất lô hàng</span>
+              </h2>
+              {compliance.qrUnlocked ? (
+                <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4 text-center space-y-3">
+                  <div className="inline-block rounded-xl bg-white p-2.5 shadow-sm">
+                    <QRCodeSVG
+                      value={getBatchTraceUrl(activeQrBatch.code)}
+                      size={112}
+                    />
+                  </div>
+                  <div className="text-xs font-bold text-emerald-800 flex items-center justify-center gap-1">
+                    <CheckCircle2 className="h-4 w-4" /> Đạt Sơ kiểm Mức 1 ({compliance.totalScore}%) & đủ PHI
+                  </div>
+                  <div className="text-xs text-slate-700">
+                    Mã lô: <strong>{activeQrBatch.code}</strong> · Mã ẩn 6 số:{' '}
+                    <strong className="font-mono">{activeQrBatch.secretPin}</strong>
+                  </div>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <button
+                      type="button"
+                      onClick={handleGenerateQrBatch}
+                      className="flex-1 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+                    >
+                      Sinh lô QR mới từ nhật ký
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenTrace(activeQrBatch.code)}
+                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-50"
+                    >
+                      <span>Mở trang truy xuất</span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center space-y-1.5 text-xs text-slate-600">
+                  <QrCode className="mx-auto h-9 w-9 text-slate-400" />
+                  <div className="font-bold text-slate-800">Mã QR đang bị khóa</div>
+                  <div>
+                    Cần đạt đủ 5 tiêu chí điểm liệt, tổng điểm ≥ 80% và đủ ngày cách ly PHI.
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Level 2 Inspection Registration */}
+            <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-soft space-y-4">
+              <div>
+                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <FlaskConical className="h-5 w-5 text-teal-600" />
+                  <span>Đăng ký kiểm định đối tác (Mức 2)</span>
+                </h2>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  AgriMentor không tự cấp chứng nhận; hồ sơ gửi tới đơn vị kiểm định độc lập đối tác.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                {INSPECTION_PARTNERS.map((p) => {
+                  const selected = l2Form.partnerId === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setL2Form((prev) => ({ ...prev, partnerId: p.id }))}
+                      className={`w-full rounded-xl border p-3 text-left text-xs transition ${
+                        selected
+                          ? 'border-emerald-500 bg-emerald-50/70'
+                          : 'border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between font-bold text-slate-900">
+                        <span className="flex items-center gap-1.5">
+                          <ShieldCheck className="h-4 w-4 text-teal-600" />
+                          {p.name}
+                        </span>
+                        <span className="rounded bg-white px-2 py-0.5 text-[10px] text-slate-600 border border-slate-200">
+                          {p.code}
+                        </span>
+                      </div>
+                      <div className="mt-1 text-slate-600">{p.scope}</div>
+                      <div className="mt-1 text-[11px] text-teal-800">
+                        Quy cách thu mẫu: {p.sampleGuide}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <form onSubmit={handleSubmitLevel2} className="space-y-3 border-t border-slate-100 pt-3 text-xs">
+                <div className="font-bold text-slate-800">Tờ khai đăng ký gửi mẫu</div>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    'Nông sản (dư lượng MRL)',
+                    'Đất trồng (QCVN 03-MT)',
+                    'Nước tưới (QCVN 08-MT)',
+                  ].map((s) => (
+                    <label
+                      key={s}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={l2Form.sampleTypes.includes(s)}
+                        onChange={() => toggleSampleType(s)}
+                        className="accent-emerald-600"
+                      />
+                      <span>{s}</span>
+                    </label>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-slate-600 mb-1">Mã lô hàng</label>
+                    <select
+                      value={l2Form.batchCode}
+                      onChange={(e) =>
+                        setL2Form((prev) => ({ ...prev, batchCode: e.target.value }))
+                      }
+                      className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5"
+                    >
+                      {batches.map((b) => (
+                        <option key={b.code} value={b.code}>{b.code}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-slate-600 mb-1">Ngày dự kiến thu mẫu</label>
+                    <input
+                      type="date"
+                      value={l2Form.expectedDate}
+                      onChange={(e) =>
+                        setL2Form((prev) => ({ ...prev, expectedDate: e.target.value }))
+                      }
+                      className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  className="w-full rounded-xl bg-slate-900 py-2.5 text-xs font-bold text-white hover:bg-slate-800"
+                >
+                  Gửi tờ khai đăng ký kiểm định Mức 2
+                </button>
+                {l2SuccessMsg && (
+                  <div className="rounded-lg bg-emerald-50 p-2.5 text-emerald-900 font-semibold">
+                    {l2SuccessMsg}
+                  </div>
+                )}
+              </form>
+
+              {level2Requests.length > 0 && (
+                <div className="space-y-2 border-t border-slate-100 pt-3">
+                  <div className="text-xs font-bold text-slate-700">
+                    Hồ sơ Mức 2 đã gửi ({level2Requests.length})
+                  </div>
+                  {level2Requests.map((req) => (
+                    <div
+                      key={req.id}
+                      className="rounded-xl border border-slate-200 p-2.5 text-xs flex items-center justify-between gap-2"
+                    >
+                      <div>
+                        <div className="font-bold text-slate-900">
+                          {req.id} · {req.batchCode}
+                        </div>
+                        <div className="text-slate-500">{req.partnerName}</div>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-0.5 font-bold text-emerald-800">
+                        {req.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: M4 FARMER EXPERT APPOINTMENTS & RATINGS */}
+      {subTab === 'expert' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Appointment Booking */}
+          <div className="lg:col-span-5 space-y-4">
+            <form
+              onSubmit={handleSubmitAppointment}
+              className="rounded-2xl border border-black/5 bg-white p-5 shadow-soft space-y-3.5"
+            >
+              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <Calendar className="h-5 w-5 text-emerald-600" />
+                <span>M4. Đặt lịch hẹn tư vấn trực tuyến</span>
+              </h2>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Lĩnh vực chuyên môn (5 nhóm)
+                </label>
+                <select
+                  value={apptForm.category}
+                  onChange={(e) =>
+                    setApptForm((p) => ({ ...p, category: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold"
+                >
+                  {EXPERT_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Ngày hẹn
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={apptForm.date}
+                    onChange={(e) =>
+                      setApptForm((p) => ({ ...p, date: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Khung giờ
+                  </label>
+                  <select
+                    value={apptForm.timeSlot}
+                    onChange={(e) =>
+                      setApptForm((p) => ({ ...p, timeSlot: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  >
+                    <option value="08:00 – 08:30">08:00 – 08:30</option>
+                    <option value="09:00 – 09:30">09:00 – 09:30</option>
+                    <option value="14:00 – 14:30">14:00 – 14:30</option>
+                    <option value="16:00 – 16:30">16:00 – 16:30</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Nội dung cần chuyên gia hỗ trợ
+                </label>
+                <textarea
+                  rows={2}
+                  value={apptForm.note}
+                  onChange={(e) =>
+                    setApptForm((p) => ({ ...p, note: e.target.value }))
+                  }
+                  placeholder="Mô tả nhanh tình trạng vườn hoặc câu hỏi..."
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full rounded-lg bg-[#1B873F] py-2.5 text-sm font-semibold text-white hover:bg-[#156B32]"
+              >
+                Đặt lịch & Lấy số thứ tự chờ
+              </button>
+              {apptSuccess && (
+                <div className="rounded-xl bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-800">
+                  {apptSuccess}
+                </div>
+              )}
+            </form>
+
+            <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-soft space-y-3">
+              <h3 className="text-sm font-bold text-slate-900">
+                Lịch hẹn đã đặt ({appointments.length})
+              </h3>
+              <div className="space-y-2">
+                {appointments.map((a) => (
+                  <div
+                    key={a.id}
+                    className="rounded-xl border border-slate-200 p-3 text-xs space-y-1"
+                  >
+                    <div className="flex items-center justify-between font-bold">
+                      <span className="text-emerald-700">
+                        {a.queueNumber} · {a.category}
+                      </span>
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700">
+                        {a.status}
+                      </span>
+                    </div>
+                    <div className="text-slate-700">
+                      {formatViDate(a.date)} · {a.timeSlot}
+                    </div>
+                    <div className="text-slate-500">{a.note}</div>
+                    {a.status === 'Đã xác nhận' && (
+                      <div className="mt-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800">
+                        Chuyên gia đã xác nhận lịch hẹn — sẽ liên hệ trực tiếp qua SĐT/Zalo theo khung giờ đã chọn.
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Ticket Responses + 1-5 Star Rating */}
+          <div className="lg:col-span-7">
+            <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-soft space-y-4">
+              <h2 className="text-base font-bold text-slate-900">
+                Câu hỏi chuyển chuyên gia & Đánh giá tư vấn
+              </h2>
+              <div className="space-y-3">
+                {tickets.map((t) => (
+                  <div
+                    key={t.id}
+                    className="rounded-xl border border-slate-200 p-4 space-y-2 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900">
+                        {t.id} · {t.crop}
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 font-bold ${
+                          t.status === 'Đã trả lời'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {t.status}
+                      </span>
+                    </div>
+                    <p className="text-sm text-slate-700">{t.question}</p>
+                    {t.imageDataUrl && (
+                      <img
+                        src={t.imageDataUrl}
+                        alt="Ảnh đính kèm"
+                        className="h-24 w-36 rounded-lg object-cover border border-slate-200"
+                      />
+                    )}
+                    {t.reply ? (
+                      <div className="space-y-2 rounded-xl bg-emerald-50 p-3 text-emerald-950">
+                        <div>
+                          <strong>Phản hồi chuyên gia:</strong> {t.reply}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 border-t border-emerald-200/70 pt-2">
+                          <span className="font-semibold">
+                            Đánh giá chất lượng (1–5 sao):
+                          </span>
+                          <div className="flex items-center gap-1">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <button
+                                key={star}
+                                type="button"
+                                onClick={() => onRateTicket(t.id, star)}
+                                aria-label={`Chấm ${star} sao`}
+                                className="p-0.5"
+                              >
+                                <Star
+                                  className={`h-4 w-4 ${
+                                    (t.rating || 0) >= star
+                                      ? 'fill-amber-400 text-amber-400'
+                                      : 'text-slate-300'
+                                  }`}
+                                />
+                              </button>
+                            ))}
+                          </div>
+                          {t.rating && (
+                            <span className="font-bold text-amber-700">
+                              ({t.rating}/5)
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-amber-700 font-medium">
+                        Đang chờ chuyên gia phản hồi (SLA còn {t.slaHoursLeft}h).
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* TAB 5: M6 FARMER - ENTERPRISE COOPERATION */}
+      {subTab === 'market' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="lg:col-span-6 space-y-4">
+            {expertRecommendations.filter((r) => r.status !== 'Đã bỏ qua').length > 0 && (
+              <div className="rounded-2xl border border-teal-200 bg-teal-50/40 p-5 shadow-soft space-y-3">
+                <h2 className="text-base font-bold text-teal-950 flex items-center gap-2">
+                  <UserCheck className="h-5 w-5 text-teal-700" />
+                  <span>Vùng trồng được Chuyên gia giới thiệu tới Doanh nghiệp</span>
+                </h2>
+                <div className="space-y-2.5">
+                  {expertRecommendations
+                    .filter((r) => r.status !== 'Đã bỏ qua')
+                    .map((rec) => (
+                      <div
+                        key={rec.id}
+                        className="rounded-xl border border-teal-200 bg-white p-3.5 text-xs space-y-1.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-slate-900">
+                            {rec.farmName} → {rec.demandCompany}
+                          </span>
+                          <span className="rounded-full bg-teal-100 px-2.5 py-0.5 text-[11px] font-bold text-teal-800">
+                            {rec.status}
+                          </span>
+                        </div>
+                        <div className="text-slate-600">
+                          Chuyên gia giới thiệu: <strong>{rec.expertName}</strong>
+                          {rec.suggestedVolume ? ` · Sản lượng: ${rec.suggestedVolume}` : ''}
+                        </div>
+                        <div className="rounded-lg bg-slate-50 p-2 text-slate-700">
+                          {rec.technicalNote}
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+
+            <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-soft space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <Handshake className="h-5 w-5 text-emerald-600" />
+                  <span>Đề nghị hợp tác từ Doanh nghiệp ({cooperationOffers.filter((o) => o.status !== 'Đã hủy').length})</span>
+                </h2>
+              </div>
+              {cooperationOffers.filter((o) => o.status !== 'Đã hủy').length === 0 ? (
+                <p className="text-xs text-slate-500">
+                  Chưa có đề nghị hợp tác nào. Khi doanh nghiệp gửi đề nghị thu mua, bạn có thể phản hồi trực tiếp tại đây.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {cooperationOffers
+                    .filter((o) => o.status !== 'Đã hủy')
+                    .map((offer) => (
+                    <div
+                      key={offer.id}
+                      className="rounded-xl border border-slate-200 p-4 space-y-2 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold text-slate-900">
+                          {offer.companyName}
+                        </span>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 font-bold ${
+                            offer.status === 'Đã chấp nhận'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : offer.status === 'Đã từ chối'
+                              ? 'bg-rose-100 text-rose-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {offer.status}
+                        </span>
+                      </div>
+                      <div className="text-slate-600">
+                        Vùng trồng: <strong>{offer.farmName}</strong>
+                        {offer.cropName ? ` · ${offer.cropName}` : ''}
+                        {offer.batchCode ? ` · Lô ${offer.batchCode}` : ''}
+                      </div>
+                      {(offer.proposedPrice || offer.proposedVolume) && (
+                        <div className="flex flex-wrap gap-2 text-[11px] font-semibold">
+                          {offer.proposedPrice && (
+                            <span className="rounded bg-emerald-50 px-2 py-0.5 text-emerald-800">
+                              Giá đề nghị: {offer.proposedPrice}
+                            </span>
+                          )}
+                          {offer.proposedVolume && (
+                            <span className="rounded bg-slate-100 px-2 py-0.5 text-slate-700">
+                              Sản lượng: {offer.proposedVolume}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      {offer.endorsedByExpert && (
+                        <div className="rounded-lg border border-teal-200 bg-teal-50/70 p-2 text-teal-900 space-y-0.5">
+                          <div className="font-bold">
+                            ✓ Được Chuyên gia đề xuất ({offer.endorsedByExpert})
+                          </div>
+                          {offer.expertNote && (
+                            <div className="text-[11px] text-teal-800">{offer.expertNote}</div>
+                          )}
+                        </div>
+                      )}
+                      {offer.message && (
+                        <p className="rounded-lg bg-slate-50 p-2.5 text-slate-700">
+                          {offer.message}
+                        </p>
+                      )}
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        {offer.batchCode && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenTrace(offer.batchCode)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 font-bold text-slate-700 hover:bg-slate-50"
+                          >
+                            <QrCode className="h-3.5 w-3.5" /> Xem QR lô
+                          </button>
+                        )}
+                        {offer.status === 'Chờ nông dân phản hồi' && onRespondOffer && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => onRespondOffer(offer.id, 'Đã chấp nhận')}
+                              className="rounded-lg bg-emerald-700 px-3 py-1.5 font-bold text-white hover:bg-emerald-800"
+                            >
+                              Chấp nhận hợp tác
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onRespondOffer(offer.id, 'Đã từ chối')}
+                              className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 font-bold text-rose-700 hover:bg-rose-100"
+                            >
+                              Từ chối
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="lg:col-span-6 space-y-4">
+            <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-soft space-y-4">
+              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <Building2 className="h-5 w-5 text-teal-600" />
+                <span>Nhu cầu thu mua đang mở ({demands.length})</span>
+              </h2>
+              <div className="space-y-3">
+                {demands.map((d) => (
+                  <div
+                    key={d.id}
+                    className="rounded-xl border border-slate-200 p-4 space-y-1.5 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-bold text-emerald-700">
+                        {d.crop}
+                      </span>
+                      <span className="font-bold text-emerald-700">{d.priceRange}</span>
+                    </div>
+                    <div className="text-sm font-bold text-slate-900">{d.company}</div>
+                    <div className="text-slate-600">
+                      Sản lượng: <strong>{d.volume}</strong> · Khu vực: {d.region}
+                    </div>
+                    <div className="text-teal-800 font-semibold">
+                      Yêu cầu chuẩn: {d.standard}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+        </motion.div>
+      </AnimatePresence>
+    </div>
+  );
+}

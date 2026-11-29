@@ -1,0 +1,162 @@
+[
+  {
+    "id": "TCVN-11892-4.2",
+    "cropIds": ["tomato", "leafy", "fruit"],
+    "source": "TCVN 11892-1:2017 · Mục 4.2 (Giống & Chuẩn bị đất)",
+    "version": "v2.1",
+    "reviewer": "Hội đồng Nông học",
+    "updatedAt": "2026-10-01",
+    "keywords": ["giống", "hạt giống", "đất", "làm đất", "bón lót", "phân chuồng", "trichoderma", "vôi", "luống"],
+    "content": "Giống cây trồng phải có nguồn gốc rõ ràng, lưu hóa đơn hoặc bao bì. Đất trồng đạt QCVN 03-MT:2015/BTNMT, cách xa nguồn ô nhiễm. Cày ải phơi đất 7–10 ngày, bón lót vôi bột và phân hữu cơ hoai mục ủ vi sinh Trichoderma. Tuyệt đối cấm sử dụng phân chuồng tươi chưa ủ hoai mục."
+  },
+  {
+    "id": "QCVN-03-MT-2015",
+    "cropIds": ["tomato", "leafy", "fruit"],
+    "source": "QCVN 03-MT:2015/BTNMT (Giới hạn kim loại nặng trong đất)",
+    "version": "v2.1",
+    "reviewer": "Hội đồng Nông học",
+    "updatedAt": "2026-10-01",
+    "keywords": ["kim loại nặng", "đất ô nhiễm", "asen", "chì", "cadimi", "qcvn 03", "xét nghiệm đất", "mức 2"],
+    "content": "Đất canh tác nông nghiệp phải bảo đảm hàm lượng kim loại nặng (As, Cd, Pb, Cu, Zn) không vượt ngưỡng cho phép theo QCVN 03-MT:2015/BTNMT. Hộ trồng có thể gửi 500g mẫu đất tầng 0–20 cm qua mục Kiểm định Mức 2."
+  },
+  {
+    "id": "TCVN-11892-4.4",
+    "cropIds": ["tomato", "leafy", "fruit"],
+    "source": "TCVN 11892-1:2017 · Mục 4.4 & QCVN 08-MT:2015/BTNMT",
+    "version": "v2.1",
+    "reviewer": "Hội đồng Nông học",
+    "updatedAt": "2026-10-01",
+    "keywords": ["nước", "tưới", "nước tưới", "giếng", "nước thải", "qcvn 08", "làm giàn", "tỉa nhánh", "phân bón", "npk", "đạm"],
+    "content": "Nước tưới phải đạt QCVN 08-MT:2015/BTNMT, nghiêm cấm dùng nước thải sinh hoạt hoặc công nghiệp chưa xử lý. Phân bón phải nằm trong danh mục được phép; rau ăn lá cần ngừng bón đạm urê ít nhất 7 ngày trước thu hoạch để tránh tồn dư nitrat."
+  },
+  {
+    "id": "TCVN-11892-4.6",
+    "cropIds": ["tomato", "leafy", "fruit"],
+    "source": "TCVN 11892-1:2017 · Mục 4.6 (Quản lý dịch hại IPM & Thuốc BVTV)",
+    "version": "v2.1",
+    "reviewer": "Hội đồng Nông học",
+    "updatedAt": "2026-10-01",
+    "keywords": ["thuốc", "bvtv", "sâu", "bệnh", "đốm", "bọ phấn", "bọ nhảy", "ruồi vàng", "sương mai", "ipm", "bt", "abamectin", "neem", "liều"],
+    "content": "Áp dụng quản lý dịch hại tổng hợp (IPM): ưu tiên bẫy dính vàng, tỉa lá bệnh, chế phẩm sinh học (Bt, Abamectin, Matrine, nấm xanh Metarhizium, dầu Neem). Chỉ sử dụng thuốc BVTV trong Danh mục được phép tại Việt Nam, đúng liều lượng trên nhãn và thu gom vỏ bao bì đúng nơi quy định."
+  },
+  {
+    "id": "TCVN-11892-4.6.5-PHI",
+    "cropIds": ["tomato", "leafy", "fruit"],
+    "source": "TCVN 11892-1:2017 · Mục 4.6.5 (Thời gian cách ly PHI & MRL)",
+    "version": "v2.1",
+    "reviewer": "Hội đồng Nông học",
+    "updatedAt": "2026-10-01",
+    "keywords": ["phi", "cách ly", "thu hoạch", "dư lượng", "mrl", "bao nhiêu ngày", "hái", "cắt rau", "qr"],
+    "content": "Bắt buộc tuân thủ đủ thời gian cách ly (PHI, thường 5–14 ngày tùy hoạt chất) trước khi thu hoạch để bảo đảm dư lượng tối đa (MRL). Hệ thống AgriMentor tự động tính PHI từ lần phun thuốc gần nhất và khóa xuất mã QR nếu chưa đủ ngày PHI hoặc điểm Sơ kiểm Mức 1 dưới 80%."
+  },
+  {
+    "id": "TOMATO-STAGE-GUIDE",
+    "cropIds": ["tomato"],
+    "source": "Lộ trình chuẩn Cà chua / Dưa chuột (VietGAP 70–95 ngày)",
+    "version": "v2.1",
+    "reviewer": "Hội đồng Nông học",
+    "updatedAt": "2026-10-01",
+    "keywords": ["cà chua", "dưa chuột", "giàn chữ a", "canxi bo", "đậu quả", "đốm vòng", "bọ phấn"],
+    "content": "Cà chua/dưa chuột: Giai đoạn 8–30 ngày cắm cọc làm giàn chữ A khi cây cao 25–30 cm và tỉa nhánh phụ dưới chùm hoa thứ nhất để phòng nấm sương mai. Giai đoạn 31–65 ngày treo bẫy dính vàng trừ bọ phấn trắng, bổ sung Canxi-Bo nuôi quả."
+  },
+  {
+    "id": "LEAFY-STAGE-GUIDE",
+    "cropIds": ["leafy"],
+    "source": "Lộ trình chuẩn Rau ăn lá (VietGAP & ASEAN GAP 25–35 ngày)",
+    "version": "v2.1",
+    "reviewer": "Hội đồng Nông học",
+    "updatedAt": "2026-10-01",
+    "keywords": ["rau", "cải", "xà lách", "bọ nhảy", "nitrat", "nhà lưới"],
+    "content": "Rau ăn lá chu kỳ ngắn 25–35 ngày: ưu tiên nhà lưới chắn côn trùng, phân hữu cơ vi sinh và thuốc sinh học có PHI ngắn (3–5 ngày). Tuyệt đối không dùng thuốc hóa học có PHI dài khi còn dưới 10 ngày thu hoạch."
+  },
+  {
+    "id": "FRUIT-STAGE-GUIDE",
+    "cropIds": ["fruit"],
+    "source": "Lộ trình chuẩn Cây ăn quả (VietGAP & GLOBALG.A.P.)",
+    "version": "v2.1",
+    "reviewer": "Hội đồng Nông học",
+    "updatedAt": "2026-10-01",
+    "keywords": ["cam", "bưởi", "cây ăn quả", "bao trái", "ruồi vàng", "xuất khẩu"],
+    "content": "Cây ăn quả chủ lực: cắt tỉa cành sau thu hoạch, bón vôi cải tạo pH đất, bao trái chống ruồi vàng ở giai đoạn đậu quả, kiểm soát MRL theo thị trường đích và đăng ký lấy mẫu kiểm định Mức 2 theo nhóm hộ/HTX."
+  },
+  {
+    "id": "ND-372-TCVN-12850",
+    "cropIds": ["tomato", "leafy", "fruit"],
+    "source": "Nghị định 372/2026/NĐ-CP & TCVN 12850:2019",
+    "version": "v2.1",
+    "reviewer": "Hội đồng Nông học",
+    "updatedAt": "2026-10-01",
+    "keywords": ["372", "truy xuất", "qr", "mã ẩn", "chống giả", "chứng nhận", "sơ kiểm"],
+    "content": "Dữ liệu nhật ký điện tử và mã QR lô hàng tuân thủ TCVN 12850:2019, sẵn sàng đáp ứng Nghị định 372/2026/NĐ-CP (hiệu lực 01/01/2027). AgriMentor thực hiện Sơ kiểm Mức 1 (5 tiêu chí bắt buộc chiếm 60% + 5 thực hành chiếm 40%) và kết nối kiểm định Mức 2, không tự cấp chứng nhận thay tổ chức được công nhận."
+  },
+  {
+    "id": "ASEAN-GAP-STANDARD",
+    "cropIds": ["tomato", "leafy", "fruit"],
+    "source": "ASEAN GAP (4 Trụ cột Thực hành Nông nghiệp Tốt Đông Nam Á)",
+    "version": "v2.1",
+    "reviewer": "Hội đồng Nông học",
+    "updatedAt": "2026-10-01",
+    "keywords": ["asean gap", "asean", "trụ cột", "môi trường", "sức khỏe lao động", "chất lượng sản phẩm", "khu vực"],
+    "content": "ASEAN GAP tập trung vào 4 trụ cột: (1) An toàn thực phẩm (không dùng phân tươi, đủ PHI, kiểm soát vi sinh và MRL); (2) Quản lý môi trường (bảo vệ đất, nước, thu gom vỏ bao bì); (3) Sức khỏe, an toàn và phúc lợi lao động (trang bị đồ bảo hộ khi phun thuốc, biển cảnh báo mới phun); (4) Chất lượng sản phẩm (phân loại, bảo quản sau thu hoạch)."
+  },
+  {
+    "id": "GLOBALGAP-IFA-FV",
+    "cropIds": ["tomato", "fruit"],
+    "source": "GLOBALG.A.P. IFA (Fruit & Vegetables) — Chuẩn xuất khẩu",
+    "version": "v2.1",
+    "reviewer": "Hội đồng Nông học",
+    "updatedAt": "2026-10-01",
+    "keywords": ["globalgap", "globalg.a.p", "ifa", "xuất khẩu", "eu", "nhật", "đánh giá rủi ro", "bảo hộ", "truy xuất 100%"],
+    "content": "GLOBALG.A.P. IFA Fruit & Vegetables yêu cầu đánh giá rủi ro đất trồng và nguồn nước định kỳ bằng phiếu xét nghiệm; kiểm soát nghiêm ngặt ngưỡng MRL theo thị trường đích (EU, Nhật Bản); truy xuất nguồn gốc 100% đến từng thửa ruộng và lô thu hoạch; ghi nhận đầy đủ trang bị bảo hộ lao động, kho khóa thuốc BVTV riêng biệt."
+  },
+  {
+    "id": "TOMATO-DISEASE-IPM",
+    "cropIds": ["tomato"],
+    "source": "Hướng dẫn IPM Cà chua / Dưa chuột (Đốm vòng, Sương mai, Bọ phấn)",
+    "version": "v2.1",
+    "reviewer": "Hội đồng Nông học",
+    "updatedAt": "2026-10-01",
+    "keywords": ["đốm vòng", "sương mai", "bọ phấn", "xoăn lá", "rụng lá gốc", "tỉa lá", "độ ẩm", "sinh học"],
+    "content": "Với bệnh đốm vòng hoặc sương mai trên cà chua/dưa chuột khi trời ẩm: tỉa bỏ lá già, lá bệnh ở gốc mang tiêu hủy xa luống, tăng thông thoáng giàn chữ A, tránh tưới phun mưa buổi tối. Với bọ phấn trắng truyền virus xoăn lá: treo bẫy dính vàng (4–6 tấm/100m²), ưu tiên dầu khoáng sinh học hoặc Abamectin/Matrine đúng danh mục và tuân thủ PHI 5–7 ngày."
+  },
+  {
+    "id": "LEAFY-NITRATE-PHI",
+    "cropIds": ["leafy"],
+    "source": "Quy chuẩn An toàn Rau ăn lá (Kiểm soát Nitrat & Bọ nhảy)",
+    "version": "v2.1",
+    "reviewer": "Hội đồng Nông học",
+    "updatedAt": "2026-10-01",
+    "keywords": ["nitrat", "urê", "đạm", "bọ nhảy", "pyrethroid", "nấm xanh", "metarhizium", "dầu neem", "cắt rau"],
+    "content": "Rau ăn lá ngắn ngày (25–35 ngày) dễ tồn dư nitrat và thuốc BVTV. Bắt buộc ngừng bón phân đạm hóa học (urê) ít nhất 7 ngày trước cắt. Khi gặp bọ nhảy ở giai đoạn gần thu hoạch (< 10 ngày), không dùng thuốc hóa học nhóm Pyrethroid có PHI dài; hãy dùng bẫy dính vàng kết hợp nấm xanh Metarhizium hoặc dầu Neem (PHI 3–5 ngày)."
+  },
+  {
+    "id": "FRUIT-EXPORT-MRL",
+    "cropIds": ["fruit"],
+    "source": "Quy trình Cây ăn quả MRL & Xuất khẩu (Cam / Bưởi)",
+    "version": "v2.1",
+    "reviewer": "Hội đồng Nông học",
+    "updatedAt": "2026-10-01",
+    "keywords": ["bao trái", "ruồi vàng", "tạo tán", "cắt tỉa", "nhện đỏ", "bưởi", "cam", "mrl xuất khẩu"],
+    "content": "Đối với cam, bưởi xuất khẩu: sau thu hoạch cần cắt tỉa cành tăm, cành bệnh và bón vôi cân bằng pH đất. Giai đoạn quả bằng ngón tay cái tiến hành bao trái chuyên dụng để phòng ruồi vàng đục quả và giảm số lần phun thuốc. Trước thu hoạch 21–30 ngày rà soát toàn bộ nhật ký thuốc BVTV để bảo đảm dư lượng MRL đạt ngưỡng thị trường nhập khẩu."
+  },
+  {
+    "id": "LEVEL2-SAMPLING-GUIDE",
+    "cropIds": ["tomato", "leafy", "fruit"],
+    "source": "Hướng dẫn Kiểm định Mức 2 & Chia sẻ chi phí theo nhóm hộ/HTX",
+    "version": "v2.1",
+    "reviewer": "Hội đồng Nông học",
+    "updatedAt": "2026-10-01",
+    "keywords": ["kiểm định", "mức 2", "lấy mẫu", "gửi mẫu", "chi phí", "nhóm hộ", "htx", "phòng thử nghiệm"],
+    "content": "Để tối ưu chi phí kiểm định Mức 2, các hộ trong cùng HTX/tổ hợp tác nên gộp lấy mẫu đại diện theo vùng trồng đồng nhất quy trình: thu 1–2 kg nông sản tại 5 điểm chéo góc luống (kiểm tra MRL), 500g đất tầng 0–20 cm (QCVN 03-MT) và 1 lít nước đầu nguồn tưới (QCVN 08-MT), niêm phong kèm mã lô và gửi tờ khai qua hệ thống."
+  },
+  {
+    "id": "PESTICIDE-WASTE-HYGIENE",
+    "cropIds": ["tomato", "leafy", "fruit"],
+    "source": "TCVN 11892-1:2017 · Mục 4.6 & 4.7 (Bao bì thuốc & Vệ sinh thu hoạch)",
+    "version": "v2.1",
+    "reviewer": "Hội đồng Nông học",
+    "updatedAt": "2026-10-01",
+    "keywords": ["vỏ bao bì", "chai thuốc", "rác thải", "dụng cụ thu hoạch", "chạm đất", "đóng thùng", "vệ sinh"],
+    "content": "Vỏ chai, bao bì thuốc BVTV sau khi pha phải tráng sạch 3 lần (nước tráng đổ vào bình phun), thu gom vào bể chứa riêng có khóa, tuyệt đối không vứt xuống mương nước tưới. Khi thu hoạch, rổ nhựa/thùng chứa phải được rửa sạch và kê trên bạt hoặc pallet, không để nông sản tiếp xúc trực tiếp với đất trần."
+  }
+]

@@ -1,0 +1,1462 @@
+import http from 'node:http';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  createDatabase,
+  seedDatabase,
+  hashPassword,
+  verifyPassword,
+  DEFAULT_DB_PATH,
+} from './db.js';
+import { askAgriMentorAi, getKnowledgeBase, upsertKnowledgeDoc } from './ragService.js';
+
+const __serverDir = path.dirname(fileURLToPath(import.meta.url));
+const ENV_PATH = path.resolve(__serverDir, '..', '.env');
+if (fs.existsSync(ENV_PATH)) {
+  const lines = fs.readFileSync(ENV_PATH, 'utf8').split(/\r?\n/);
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eqIdx = trimmed.indexOf('=');
+    if (eqIdx > 0) {
+      const k = trimmed.slice(0, eqIdx).trim();
+      const v = trimmed.slice(eqIdx + 1).trim();
+      if (k && process.env[k] === undefined) {
+        process.env[k] = v;
+      }
+    }
+  }
+}
+
+const TOKEN_SECRET = process.env.AGRIMENTOR_SECRET || 'agrimentor_uet_nhom2_2026_secret';
+const ADMIN_PASSCODE = process.env.AGRIMENTOR_ADMIN_PASSCODE || '2026';
+
+function signToken(payload) {
+  const data = { ...payload, exp: Date.now() + 7 * 24 * 60 * 60 * 1000 };
+  const encoded = Buffer.from(JSON.stringify(data)).toString('base64url');
+  const sig = crypto.createHmac('sha256', TOKEN_SECRET).update(encoded).digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+function verifyToken(token) {
+  if (!token || !token.includes('.')) return null;
+  const [encoded, sig] = token.split('.');
+  const expectedSig = crypto.createHmac('sha256', TOKEN_SECRET).update(encoded).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expectedSig);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    if (!payload.exp || payload.exp < Date.now()) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+function toUserDto(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    role: row.role,
+    fullName: row.full_name,
+    identifier: row.identifier,
+    organization: row.organization,
+    region: row.region,
+    specialty: row.specialty,
+    createdAt: row.created_at,
+  };
+}
+
+function readJsonBody(req, maxBytes = 5 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error('Dữ liệu gửi lên vượt quá giới hạn 5MB.'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (chunks.length === 0) {
+        resolve({});
+        return;
+      }
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        reject(new Error('JSON không hợp lệ.'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function sendJson(res, status, data) {
+  const body = JSON.stringify(data);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-admin-passcode',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+  });
+  res.end(body);
+}
+
+function getTodayIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+const CRITERIA_META = [
+  { id: 'c1', weight: 12, mandatory: true },
+  { id: 'c2', weight: 12, mandatory: true },
+  { id: 'c3', weight: 12, mandatory: true },
+  { id: 'c4', weight: 12, mandatory: true },
+  { id: 'c5', weight: 12, mandatory: true },
+  { id: 'c6', weight: 8, mandatory: false },
+  { id: 'c7', weight: 8, mandatory: false },
+  { id: 'c8', weight: 8, mandatory: false },
+  { id: 'c9', weight: 8, mandatory: false },
+  { id: 'c10', weight: 8, mandatory: false },
+];
+
+function inferExpertCategory(question = '') {
+  const lower = String(question || '').toLowerCase();
+  if (/thuốc|sâu|bệnh|bọ|đốm|nấm|sương mai|rầy|bvtv|ruồi/.test(lower)) {
+    return 'Bảo vệ thực vật';
+  }
+  if (/đất|phân|đạm|urê|vôi|npk|ph|trichoderma/.test(lower)) {
+    return 'Đất – Phân bón';
+  }
+  if (/thu hoạch|bảo quản|sơ chế|đóng thùng|rửa/.test(lower)) {
+    return 'Sau thu hoạch';
+  }
+  if (/vietgap|asean|global|tcvn|qcvn|qr|mức 1|mức 2|kiểm định|mrl/.test(lower)) {
+    return 'Tiêu chuẩn chất lượng';
+  }
+  return 'Trồng trọt';
+}
+
+function calculateDaysBetweenIso(isoDateStr) {
+  if (!isoDateStr || !String(isoDateStr).includes('-')) return 0;
+  const parts = String(isoDateStr).split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return 0;
+  const [y, m, d] = parts;
+  const now = new Date();
+  const target = new Date(y, m - 1, d);
+  const ref = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.max(0, Math.floor((ref.getTime() - target.getTime()) / 86400000));
+}
+
+function computeServerCompliance(db) {
+  const plot = db.prepare('SELECT checked_ids_json FROM farms_plots WHERE id = ?').get('PLOT-01');
+  const checkedIds = plot ? JSON.parse(plot.checked_ids_json || '[]') : [];
+  const mandatoryFailed = CRITERIA_META.filter((c) => c.mandatory && !checkedIds.includes(c.id));
+  const totalScore = CRITERIA_META.reduce(
+    (sum, c) => (checkedIds.includes(c.id) ? sum + c.weight : sum),
+    0
+  );
+
+  const logs = db.prepare('SELECT type, date, phi_days, warning FROM farming_logs ORDER BY date DESC, rowid DESC').all();
+  const hasRiskyLog = logs.some((l) => Boolean(l.warning));
+  const latestSpray = logs.find((l) => l.type === 'pesticide' && l.date);
+  let phiValid = true;
+  if (latestSpray) {
+    const daysSinceLastSpray = calculateDaysBetweenIso(latestSpray.date);
+    const requiredPhi = Number(latestSpray.phi_days) > 0 ? Number(latestSpray.phi_days) : 7;
+    phiValid = daysSinceLastSpray >= requiredPhi;
+  }
+
+  return {
+    checkedIds,
+    mandatoryFailed,
+    totalScore,
+    phiValid,
+    hasRiskyLog,
+    qrUnlocked: mandatoryFailed.length === 0 && totalScore >= 80 && phiValid && !hasRiskyLog,
+  };
+}
+
+export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
+  const db = createDatabase(dbPath);
+  seedDatabase(db, false);
+
+  const requireAuth = (req, res, allowedRoles = null) => {
+    const authHeader = req.headers.authorization || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const decoded = verifyToken(token);
+    if (!decoded) {
+      sendJson(res, 401, { error: 'Phiên đăng nhập hết hạn hoặc chưa đăng nhập.' });
+      return null;
+    }
+    const userRow = db.prepare('SELECT * FROM users WHERE id = ?').get(decoded.sub);
+    if (!userRow) {
+      sendJson(res, 401, { error: 'Tài khoản không tồn tại.' });
+      return null;
+    }
+    if (allowedRoles && !allowedRoles.includes(userRow.role)) {
+      sendJson(res, 403, { error: `Vai trò "${userRow.role}" không có quyền thực hiện thao tác này.` });
+      return null;
+    }
+    return toUserDto(userRow);
+  };
+
+  const server = http.createServer(async (req, res) => {
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-admin-passcode',
+        'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+      });
+      res.end();
+      return;
+    }
+
+    const reqUrl = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
+    const pathname = reqUrl.pathname;
+
+    try {
+      // 1. Health check
+      if (req.method === 'GET' && pathname === '/api/health') {
+        sendJson(res, 200, { ok: true, db: 'sqlite', dbPath });
+        return;
+      }
+
+      // 2. Auth: Register
+      if (req.method === 'POST' && pathname === '/api/auth/register') {
+        const body = await readJsonBody(req);
+        const role = body.role;
+        const fullName = String(body.fullName || '').trim();
+        const identifier = String(body.identifier || '').trim().toLowerCase();
+        const password = String(body.password || '');
+        const organization = String(body.organization || '').trim();
+        const region = String(body.region || 'Địa bàn thí điểm 1').trim();
+        const specialty = String(body.specialty || '').trim();
+
+        if (!['farmer', 'enterprise', 'expert'].includes(role)) {
+          sendJson(res, 400, { error: 'Vai trò tài khoản không hợp lệ.' });
+          return;
+        }
+        if (fullName.length < 2 || !identifier || password.length < 6) {
+          sendJson(res, 400, { error: 'Vui lòng nhập họ tên, Email/SĐT và mật khẩu (≥ 6 ký tự).' });
+          return;
+        }
+        const existing = db.prepare('SELECT id FROM users WHERE lower(identifier) = ?').get(identifier);
+        if (existing) {
+          sendJson(res, 409, { error: 'Email hoặc Số điện thoại này đã được đăng ký.' });
+          return;
+        }
+
+        const id = `ACC-${Date.now().toString().slice(-6)}`;
+        const createdAt = getTodayIso();
+        db.prepare(`
+          INSERT INTO users (id, role, full_name, identifier, organization, region, specialty, password_hash, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(id, role, fullName, identifier, organization, region, specialty, hashPassword(password), createdAt);
+
+        if (role === 'farmer') {
+          const farmName = organization ? `${fullName} — ${organization}` : fullName;
+          db.prepare('UPDATE farms_plots SET user_id = ?, farm_name = ?, region = ?, updated_at = ? WHERE id = ?')
+            .run(id, farmName, region, createdAt, 'PLOT-01');
+        }
+
+        const user = toUserDto(db.prepare('SELECT * FROM users WHERE id = ?').get(id));
+        const token = signToken({ sub: user.id, role: user.role });
+        sendJson(res, 201, { user, token });
+        return;
+      }
+
+      // 3. Auth: Login
+      if (req.method === 'POST' && pathname === '/api/auth/login') {
+        const body = await readJsonBody(req);
+        const identifier = String(body.identifier || '').trim().toLowerCase();
+        const password = String(body.password || '');
+        const row = db.prepare('SELECT * FROM users WHERE lower(identifier) = ?').get(identifier);
+        if (!row || !verifyPassword(password, row.password_hash)) {
+          sendJson(res, 401, { error: 'Email/SĐT hoặc mật khẩu không chính xác.' });
+          return;
+        }
+        if (row.role === 'farmer') {
+          const farmName = row.organization ? `${row.full_name} — ${row.organization}` : row.full_name;
+          db.prepare('UPDATE farms_plots SET user_id = ?, farm_name = ?, region = ? WHERE id = ?')
+            .run(row.id, farmName, row.region || 'Địa bàn thí điểm 1', 'PLOT-01');
+        }
+        const user = toUserDto(row);
+        const token = signToken({ sub: user.id, role: user.role });
+        sendJson(res, 200, { user, token });
+        return;
+      }
+
+      // 4. Auth: Me
+      if (req.method === 'GET' && pathname === '/api/auth/me') {
+        const user = requireAuth(req, res);
+        if (!user) return;
+        sendJson(res, 200, { user });
+        return;
+      }
+
+      // 5. Bootstrap snapshot from SQLite
+      if (req.method === 'GET' && pathname === '/api/bootstrap') {
+        const plot = db.prepare('SELECT * FROM farms_plots WHERE id = ?').get('PLOT-01');
+        const logs = db.prepare('SELECT * FROM farming_logs ORDER BY date DESC, rowid DESC').all().map((r) => ({
+          id: r.id,
+          date: r.date,
+          type: r.type,
+          material: r.material,
+          phiDays: r.phi_days,
+          note: r.note,
+          imageDataUrl: r.image_data_url,
+          warning: r.warning,
+          createdAt: r.created_at,
+        }));
+        const batches = db.prepare('SELECT * FROM supply_batches_qr ORDER BY rowid DESC').all().map((b) => ({
+          code: b.code,
+          secretPin: b.secret_pin,
+          productName: b.product_name,
+          farm: b.farm,
+          region: b.region,
+          standard: b.standard,
+          harvestDate: b.harvest_date,
+          lastSprayDate: b.last_spray_date,
+          phiDaysRequired: b.phi_days_required,
+          phiDaysActual: b.phi_days_actual,
+          complianceScore: b.compliance_score,
+          labStatus: b.lab_status,
+          scanCount: b.scan_count,
+          logs: JSON.parse(b.logs_json || '[]'),
+        }));
+        const farmListings = db.prepare('SELECT * FROM farm_listings ORDER BY rowid DESC').all().map((f) => ({
+          id: f.id,
+          batchCode: f.batch_code,
+          farmName: f.farm_name,
+          region: f.region,
+          cropId: f.crop_id,
+          cropName: f.crop_name,
+          areaHa: f.area_ha,
+          complianceScore: f.compliance_score,
+          phiValid: Boolean(f.phi_valid),
+          level2Status: f.level2_status,
+          estimatedYield: f.estimated_yield,
+        }));
+        const demands = db.prepare('SELECT * FROM enterprise_demands ORDER BY rowid DESC').all().map((d) => ({
+          id: d.id,
+          company: d.company,
+          crop: d.crop,
+          volume: d.volume,
+          standard: d.standard,
+          region: d.region,
+          priceRange: d.price_range,
+          status: d.status || 'Đang mở',
+          needsExpertMatch: Boolean(d.needs_expert_match),
+          technicalNote: d.technical_note || '',
+          createdAt: d.created_at,
+        }));
+        const tickets = db.prepare('SELECT * FROM expert_tickets ORDER BY rowid DESC').all().map((t) => ({
+          id: t.id,
+          farmer: t.farmer,
+          crop: t.crop,
+          question: t.question,
+          category: t.category,
+          status: t.status,
+          slaHoursLeft: t.sla_hours_left,
+          aiConfidence: t.ai_confidence,
+          reply: t.reply,
+          rating: t.rating,
+          imageDataUrl: t.image_data_url,
+          createdAt: t.created_at,
+        }));
+        const appointments = db.prepare('SELECT * FROM expert_appointments ORDER BY rowid DESC').all().map((a) => ({
+          id: a.id,
+          queueNumber: a.queue_number,
+          farmer: a.farmer,
+          category: a.category,
+          date: a.date,
+          timeSlot: a.time_slot,
+          note: a.note,
+          status: a.status,
+          meetingLink: a.meeting_link || '',
+        }));
+        const level2Requests = db.prepare('SELECT * FROM compliance_level2_requests ORDER BY rowid DESC').all().map((r) => ({
+          id: r.id,
+          batchCode: r.batch_code,
+          farmName: r.farm_name,
+          cropName: r.crop_name,
+          partnerId: r.partner_id,
+          partnerName: r.partner_name,
+          sampleTypes: JSON.parse(r.sample_types_json || '[]'),
+          expectedDate: r.expected_date,
+          status: r.status,
+          resultNote: r.result_note,
+          createdAt: r.created_at,
+        }));
+        const aiSafetyLogs = db.prepare('SELECT * FROM ai_conversations ORDER BY rowid DESC').all().map((l) => ({
+          id: l.id,
+          timestamp: l.timestamp,
+          crop: l.crop,
+          question: l.question,
+          aiResponse: l.ai_response,
+          riskLevel: l.risk_level,
+          source: l.source,
+          status: l.status,
+        }));
+        const cooperationOffers = db.prepare('SELECT * FROM enterprise_offers ORDER BY rowid DESC').all().map((o) => ({
+          id: o.id,
+          offerKey: o.offer_key,
+          enterpriseUserId: o.enterprise_user_id,
+          companyName: o.company_name,
+          farmListingId: o.farm_listing_id,
+          farmName: o.farm_name,
+          batchCode: o.batch_code,
+          cropName: o.crop_name,
+          message: o.message,
+          proposedPrice: o.proposed_price || '',
+          proposedVolume: o.proposed_volume || '',
+          recommendationId: o.recommendation_id || '',
+          endorsedByExpert: o.endorsed_by_expert || '',
+          expertNote: o.expert_note || '',
+          status: o.status,
+          createdAt: o.created_at,
+        }));
+        const sentOffers = cooperationOffers
+          .filter((o) => o.status !== 'Đã hủy')
+          .map((o) => o.offerKey);
+        const expertRecommendations = db
+          .prepare('SELECT * FROM expert_recommendations ORDER BY rowid DESC')
+          .all()
+          .map((r) => ({
+            id: r.id,
+            demandId: r.demand_id || '',
+            demandCompany: r.demand_company,
+            demandCrop: r.demand_crop || '',
+            farmListingId: r.farm_listing_id,
+            farmName: r.farm_name,
+            batchCode: r.batch_code || '',
+            cropName: r.crop_name || '',
+            complianceScore: r.compliance_score || 0,
+            level2Status: r.level2_status || '',
+            expertUserId: r.expert_user_id || '',
+            expertName: r.expert_name,
+            expertSpecialty: r.expert_specialty || '',
+            technicalNote: r.technical_note,
+            suggestedVolume: r.suggested_volume || '',
+            status: r.status,
+            linkedOfferId: r.linked_offer_id || '',
+            createdAt: r.created_at,
+          }));
+        const leadsRow = db.prepare('SELECT COUNT(*) AS cnt FROM contact_leads').get();
+
+        sendJson(res, 200, {
+          farmProfile: plot
+            ? {
+                farmName: plot.farm_name,
+                region: plot.region,
+                areaHa: plot.area_ha,
+                cropId: plot.crop_id,
+                targetStandard: plot.target_standard,
+                plantingDate: plot.planting_date,
+              }
+            : null,
+          checkedIds: plot ? JSON.parse(plot.checked_ids_json || '[]') : [],
+          logs,
+          batches,
+          farmListings,
+          demands,
+          tickets,
+          appointments,
+          level2Requests,
+          aiSafetyLogs,
+          cooperationOffers,
+          sentOffers,
+          expertRecommendations,
+          knowledgeDocs: getKnowledgeBase(),
+          leadsCount: leadsRow.cnt,
+        });
+        return;
+      }
+
+      // 6. Landing Lead Form
+      if (req.method === 'POST' && pathname === '/api/leads') {
+        const body = await readJsonBody(req);
+        if (!body.name || !body.phone) {
+          sendJson(res, 400, { error: 'Vui lòng nhập họ tên và số điện thoại.' });
+          return;
+        }
+        const id = `LEAD-${Date.now().toString().slice(-6)}`;
+        db.prepare(`
+          INSERT INTO contact_leads (id, name, company, phone, email, note, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+        `).run(id, String(body.name).trim(), String(body.company || '').trim(), String(body.phone).trim(), String(body.email || '').trim(), String(body.note || '').trim(), getTodayIso());
+        sendJson(res, 201, { ok: true, id });
+        return;
+      }
+
+      // 7. Public QR Trace PIN Verification
+      if (req.method === 'POST' && pathname === '/api/trace/verify-pin') {
+        const body = await readJsonBody(req);
+        const code = String(body.batchCode || '').trim();
+        const pin = String(body.pin || '').trim();
+        const batch = db.prepare('SELECT * FROM supply_batches_qr WHERE code = ?').get(code);
+        if (!batch) {
+          sendJson(res, 404, { error: 'Không tìm thấy mã lô hàng.' });
+          return;
+        }
+        const nextScanCount = (batch.scan_count || 0) + 1;
+        db.prepare('UPDATE supply_batches_qr SET scan_count = ? WHERE code = ?').run(nextScanCount, code);
+        const valid = pin === batch.secret_pin;
+        const suspicious = valid && nextScanCount > 5;
+        sendJson(res, 200, {
+          valid,
+          suspicious,
+          scanCount: nextScanCount,
+        });
+        return;
+      }
+
+      // 8. Farmer Profile & Checklist
+      if (req.method === 'PUT' && pathname === '/api/farm/profile') {
+        const user = requireAuth(req, res, ['farmer']);
+        if (!user) return;
+        const body = await readJsonBody(req);
+        const currentPlot = db.prepare('SELECT * FROM farms_plots WHERE id = ?').get('PLOT-01');
+        const profile = body.farmProfile || {};
+        const checkedIds = Array.isArray(body.checkedIds)
+          ? body.checkedIds
+          : JSON.parse(currentPlot?.checked_ids_json || '[]');
+        db.prepare(`
+          UPDATE farms_plots
+          SET user_id = ?, farm_name = ?, region = ?, area_ha = ?, crop_id = ?, target_standard = ?, planting_date = ?, checked_ids_json = ?, updated_at = ?
+          WHERE id = ?
+        `).run(
+          user.id,
+          profile.farmName || currentPlot.farm_name,
+          profile.region || currentPlot.region,
+          Number(profile.areaHa) || currentPlot.area_ha,
+          profile.cropId || currentPlot.crop_id,
+          profile.targetStandard || currentPlot.target_standard,
+          profile.plantingDate || currentPlot.planting_date,
+          JSON.stringify(checkedIds),
+          getTodayIso(),
+          'PLOT-01'
+        );
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+
+      // 9. Farming Logs (POST / DELETE)
+      if (req.method === 'POST' && pathname === '/api/logs') {
+        const user = requireAuth(req, res, ['farmer']);
+        if (!user) return;
+        const body = await readJsonBody(req);
+        if (!body.material || !body.date || !body.type) {
+          sendJson(res, 400, { error: 'Thiếu thông tin nhật ký bắt buộc.' });
+          return;
+        }
+        const id = `LOG-${Date.now().toString().slice(-6)}`;
+        const createdAt = body.createdAt || `${body.date} 08:00`;
+        db.prepare(`
+          INSERT INTO farming_logs (id, user_id, date, type, material, phi_days, note, image_data_url, warning, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          id,
+          user.id,
+          body.date,
+          body.type,
+          String(body.material).trim(),
+          Number(body.phiDays) || 0,
+          String(body.note || '').trim(),
+          body.imageDataUrl || null,
+          body.warning || null,
+          createdAt
+        );
+        sendJson(res, 201, {
+          log: {
+            id,
+            date: body.date,
+            type: body.type,
+            material: String(body.material).trim(),
+            phiDays: Number(body.phiDays) || 0,
+            note: String(body.note || '').trim(),
+            imageDataUrl: body.imageDataUrl || null,
+            warning: body.warning || null,
+            createdAt,
+          },
+        });
+        return;
+      }
+
+      if (req.method === 'DELETE' && pathname.startsWith('/api/logs/')) {
+        const user = requireAuth(req, res, ['farmer']);
+        if (!user) return;
+        const id = decodeURIComponent(pathname.slice('/api/logs/'.length));
+        db.prepare('DELETE FROM farming_logs WHERE id = ?').run(id);
+        sendJson(res, 200, { ok: true, id });
+        return;
+      }
+
+      // 10. Publish QR Batch (Farmer)
+      if (req.method === 'POST' && pathname === '/api/batches') {
+        const user = requireAuth(req, res, ['farmer']);
+        if (!user) return;
+        const body = await readJsonBody(req);
+        const batch = body.batch;
+        const listingMeta = body.listingMeta || {};
+        if (!batch || !batch.code) {
+          sendJson(res, 400, { error: 'Thiếu thông tin lô hàng.' });
+          return;
+        }
+        const serverCompliance = computeServerCompliance(db);
+        if (serverCompliance.mandatoryFailed.length > 0) {
+          sendJson(res, 400, { error: 'Vi phạm tiêu chí bắt buộc (điểm liệt) — hệ thống khóa xuất QR.' });
+          return;
+        }
+        if (serverCompliance.hasRiskyLog) {
+          sendJson(res, 400, { error: 'Nhật ký đang có bản ghi vật tư cấm/ngoài danh mục — hệ thống khóa xuất QR.' });
+          return;
+        }
+        if (!serverCompliance.phiValid) {
+          sendJson(res, 400, { error: 'Chưa đủ thời gian cách ly (PHI) từ lần phun thuốc gần nhất — hệ thống khóa xuất QR.' });
+          return;
+        }
+        if (serverCompliance.totalScore < 80) {
+          sendJson(res, 400, { error: `Điểm Sơ kiểm Mức 1 hiện tại (${serverCompliance.totalScore}%) chưa đạt ngưỡng ≥ 80%.` });
+          return;
+        }
+
+        db.prepare(`
+          INSERT INTO supply_batches_qr (code, secret_pin, product_name, farm, region, standard, harvest_date, last_spray_date, phi_days_required, phi_days_actual, compliance_score, lab_status, scan_count, logs_json)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          batch.code,
+          batch.secretPin,
+          batch.productName,
+          batch.farm,
+          batch.region,
+          batch.standard,
+          batch.harvestDate,
+          batch.lastSprayDate,
+          Number(batch.phiDaysRequired) || 7,
+          Number(batch.phiDaysActual) || 0,
+          Number(batch.complianceScore) || 80,
+          batch.labStatus,
+          0,
+          JSON.stringify(batch.logs || [])
+        );
+
+        const listingId = `FL-${Date.now().toString().slice(-6)}`;
+        db.prepare(`
+          INSERT INTO farm_listings (id, batch_code, farm_name, region, crop_id, crop_name, area_ha, compliance_score, phi_valid, level2_status, estimated_yield)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          listingId,
+          batch.code,
+          batch.farm,
+          batch.region,
+          listingMeta.cropId || 'tomato',
+          listingMeta.cropName || batch.productName,
+          Number(listingMeta.areaHa) || 0.5,
+          Number(batch.complianceScore) || 80,
+          1,
+          'Chờ lấy mẫu Mức 2',
+          'Lô vừa mở khóa QR'
+        );
+
+        sendJson(res, 201, { ok: true, batch, listingId, userId: user.id });
+        return;
+      }
+
+      // 11. Expert Tickets (Create / Reply / Rate)
+      if (req.method === 'POST' && pathname === '/api/tickets') {
+        const user = requireAuth(req, res, ['farmer']);
+        if (!user) return;
+        const body = await readJsonBody(req);
+        const count = db.prepare('SELECT COUNT(*) AS cnt FROM expert_tickets').get().cnt;
+        const id = `TK-${105 + count}`;
+        const createdAt = getTodayIso();
+        const category = String(body.category || '').trim() || inferExpertCategory(body.question);
+        db.prepare(`
+          INSERT INTO expert_tickets (id, farmer, crop, question, category, status, sla_hours_left, ai_confidence, reply, rating, image_data_url, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          id,
+          body.farmer || user.fullName,
+          body.crop || 'Cà chua',
+          body.question || 'Cần tư vấn trực tiếp',
+          category,
+          'Chờ chuyên gia',
+          24,
+          'Cần chuyên gia xác minh',
+          '',
+          null,
+          body.imageDataUrl || null,
+          createdAt
+        );
+        sendJson(res, 201, {
+          ticket: {
+            id,
+            farmer: body.farmer || user.fullName,
+            crop: body.crop || 'Cà chua',
+            question: body.question || 'Cần tư vấn trực tiếp',
+            category,
+            status: 'Chờ chuyên gia',
+            slaHoursLeft: 24,
+            aiConfidence: 'Cần chuyên gia xác minh',
+            reply: '',
+            rating: null,
+            imageDataUrl: body.imageDataUrl || null,
+            createdAt,
+          },
+        });
+        return;
+      }
+
+      const replyMatch = pathname.match(/^\/api\/tickets\/([^/]+)\/reply$/);
+      if (req.method === 'PATCH' && replyMatch) {
+        const user = requireAuth(req, res, ['expert']);
+        if (!user) return;
+        const id = decodeURIComponent(replyMatch[1]);
+        const body = await readJsonBody(req);
+        if (!body.reply) {
+          sendJson(res, 400, { error: 'Vui lòng nhập nội dung phản hồi.' });
+          return;
+        }
+        db.prepare('UPDATE expert_tickets SET status = ?, sla_hours_left = 0, reply = ? WHERE id = ?')
+          .run('Đã trả lời', String(body.reply).trim(), id);
+        sendJson(res, 200, { ok: true, id });
+        return;
+      }
+
+      const rateMatch = pathname.match(/^\/api\/tickets\/([^/]+)\/rate$/);
+      if (req.method === 'PATCH' && rateMatch) {
+        const user = requireAuth(req, res, ['farmer']);
+        if (!user) return;
+        const id = decodeURIComponent(rateMatch[1]);
+        const body = await readJsonBody(req);
+        const rating = Math.min(5, Math.max(1, Number(body.rating) || 5));
+        db.prepare('UPDATE expert_tickets SET rating = ? WHERE id = ?').run(rating, id);
+        sendJson(res, 200, { ok: true, id, rating });
+        return;
+      }
+
+      // 12. Appointments (Create / Confirm)
+      if (req.method === 'POST' && pathname === '/api/appointments') {
+        const user = requireAuth(req, res, ['farmer']);
+        if (!user) return;
+        const body = await readJsonBody(req);
+        const count = db.prepare('SELECT COUNT(*) AS cnt FROM expert_appointments').get().cnt;
+        const id = `LH-${String(count + 1).padStart(2, '0')}-${Date.now().toString().slice(-3)}`;
+        const queueNumber = body.queueNumber || `STT #${String(count + 1).padStart(2, '0')}`;
+        db.prepare(`
+          INSERT INTO expert_appointments (id, queue_number, farmer, category, date, time_slot, note, status, meeting_link)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(id, queueNumber, body.farmer || user.fullName, body.category, body.date, body.timeSlot, body.note || '', 'Chờ xác nhận', '');
+        sendJson(res, 201, {
+          appointment: {
+            id,
+            queueNumber,
+            farmer: body.farmer || user.fullName,
+            category: body.category,
+            date: body.date,
+            timeSlot: body.timeSlot,
+            note: body.note || '',
+            status: 'Chờ xác nhận',
+            meetingLink: '',
+          },
+        });
+        return;
+      }
+
+      const confirmApptMatch = pathname.match(/^\/api\/appointments\/([^/]+)\/confirm$/);
+      if (req.method === 'PATCH' && confirmApptMatch) {
+        const user = requireAuth(req, res, ['expert']);
+        if (!user) return;
+        const id = decodeURIComponent(confirmApptMatch[1]);
+        const meetingLink = `https://meet.jit.si/AgriMentor-${id.replace(/[^a-zA-Z0-9]/g, '')}`;
+        db.prepare('UPDATE expert_appointments SET status = ?, meeting_link = ? WHERE id = ?').run('Đã xác nhận', meetingLink, id);
+        sendJson(res, 200, { ok: true, id, meetingLink });
+        return;
+      }
+
+      // 13. Level 2 Compliance Requests (Farmer or Enterprise verification)
+      if (req.method === 'POST' && pathname === '/api/level2') {
+        const user = requireAuth(req, res, ['farmer', 'enterprise']);
+        if (!user) return;
+        const body = await readJsonBody(req);
+        const count = db.prepare('SELECT COUNT(*) AS cnt FROM compliance_level2_requests').get().cnt;
+        const id = `KD-${202 + count}-${Date.now().toString().slice(-3)}`;
+        const createdAt = getTodayIso();
+        const resultNote =
+          String(body.resultNote || '').trim() ||
+          (user.role === 'enterprise'
+            ? `Yêu cầu xác minh Mức 2 từ Doanh nghiệp: ${user.organization || user.fullName}`
+            : '');
+        db.prepare(`
+          INSERT INTO compliance_level2_requests (id, batch_code, farm_name, crop_name, partner_id, partner_name, sample_types_json, expected_date, status, result_note, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          id,
+          body.batchCode,
+          body.farmName || user.fullName,
+          body.cropName || 'Cà chua / Dưa chuột',
+          body.partnerId || 'lab1',
+          body.partnerName || 'Trung tâm Kiểm nghiệm Nông sản Vùng 1',
+          JSON.stringify(body.sampleTypes || ['Nông sản (dư lượng MRL)']),
+          body.expectedDate || createdAt,
+          'Chờ tiếp nhận',
+          resultNote,
+          createdAt
+        );
+        sendJson(res, 201, {
+          request: {
+            id,
+            batchCode: body.batchCode,
+            farmName: body.farmName || user.fullName,
+            cropName: body.cropName || 'Cà chua / Dưa chuột',
+            partnerId: body.partnerId || 'lab1',
+            partnerName: body.partnerName || 'Trung tâm Kiểm nghiệm Nông sản Vùng 1',
+            sampleTypes: body.sampleTypes || ['Nông sản (dư lượng MRL)'],
+            expectedDate: body.expectedDate || createdAt,
+            status: 'Chờ tiếp nhận',
+            resultNote,
+            createdAt,
+          },
+        });
+        return;
+      }
+
+      const l2StatusMatch = pathname.match(/^\/api\/level2\/([^/]+)\/status$/);
+      if (req.method === 'PATCH' && l2StatusMatch) {
+        const user = requireAuth(req, res, ['expert']);
+        if (!user) return;
+        if (req.headers['x-admin-passcode'] !== ADMIN_PASSCODE) {
+          sendJson(res, 403, { error: 'Thiếu hoặc sai passcode Admin 2 lớp.' });
+          return;
+        }
+        const id = decodeURIComponent(l2StatusMatch[1]);
+        const body = await readJsonBody(req);
+        const nextStatus = String(body.status || '').trim();
+        const reqRow = db.prepare('SELECT * FROM compliance_level2_requests WHERE id = ?').get(id);
+        if (!reqRow) {
+          sendJson(res, 404, { error: 'Không tìm thấy tờ khai.' });
+          return;
+        }
+        db.prepare('UPDATE compliance_level2_requests SET status = ? WHERE id = ?').run(nextStatus, id);
+
+        const labSummary =
+          nextStatus === 'Đạt chuẩn MRL'
+            ? 'Đạt kiểm định Mức 2 (Không phát hiện dư lượng vượt MRL)'
+            : `Kiểm định Mức 2: ${nextStatus}`;
+        db.prepare('UPDATE supply_batches_qr SET lab_status = ? WHERE code = ?').run(labSummary, reqRow.batch_code);
+        db.prepare('UPDATE farm_listings SET level2_status = ? WHERE batch_code = ?').run(nextStatus, reqRow.batch_code);
+        sendJson(res, 200, { ok: true, id, status: nextStatus, batchCode: reqRow.batch_code });
+        return;
+      }
+
+      // 14. AI Chat (RAG + Gemini optional) & AI Safety Logs
+      if (req.method === 'POST' && pathname === '/api/ai/chat') {
+        const user = requireAuth(req, res, ['farmer']);
+        if (!user) return;
+        const body = await readJsonBody(req);
+        const result = await askAgriMentorAi({
+          question: body.question,
+          cropId: body.cropId,
+          cropName: body.cropName,
+          cropAgeDays: body.cropAgeDays,
+          targetStandard: body.targetStandard,
+          phiStatus: body.phiStatus,
+          imageDataUrl: body.imageDataUrl,
+          history: body.history,
+        });
+
+        let safetyLog = null;
+        if (result.riskLevel !== 'Thấp') {
+          const id = `AI-LOG-${Date.now().toString().slice(-6)}`;
+          const now = new Date();
+          const timestamp = `${getTodayIso()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+          const status = result.riskLevel === 'Cao' ? 'Cảnh báo - Chờ rà soát' : 'Đã ghi nhận';
+          db.prepare(`
+            INSERT INTO ai_conversations (id, crop, question, ai_response, risk_level, source, status, timestamp)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          `).run(
+            id,
+            body.cropName || 'Cà chua / Dưa chuột',
+            String(body.question || 'Ảnh cây trồng').trim(),
+            result.answer,
+            result.riskLevel,
+            result.source,
+            status,
+            timestamp
+          );
+          safetyLog = {
+            id,
+            crop: body.cropName || 'Cà chua / Dưa chuột',
+            question: String(body.question || 'Ảnh cây trồng').trim(),
+            aiResponse: result.answer,
+            riskLevel: result.riskLevel,
+            source: result.source,
+            status,
+            timestamp,
+          };
+        }
+
+        sendJson(res, 200, { ...result, safetyLog, userId: user.id });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/ai-logs') {
+        const user = requireAuth(req, res, ['farmer']);
+        if (!user) return;
+        const body = await readJsonBody(req);
+        const id = `AI-LOG-${Date.now().toString().slice(-6)}`;
+        const now = new Date();
+        const timestamp = `${getTodayIso()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        const status = body.riskLevel === 'Cao' ? 'Cảnh báo - Chờ rà soát' : 'Đã ghi nhận';
+        db.prepare(`
+          INSERT INTO ai_conversations (id, crop, question, ai_response, risk_level, source, status, timestamp)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(id, body.crop || '', body.question || '', body.aiResponse || '', body.riskLevel || 'Trung bình', body.source || '', status, timestamp);
+        sendJson(res, 201, {
+          log: { id, crop: body.crop, question: body.question, aiResponse: body.aiResponse, riskLevel: body.riskLevel, source: body.source, status, timestamp },
+        });
+        return;
+      }
+
+      const aiLogMatch = pathname.match(/^\/api\/ai-logs\/([^/]+)$/);
+      if (req.method === 'PATCH' && aiLogMatch) {
+        const user = requireAuth(req, res, ['expert']);
+        if (!user) return;
+        if (req.headers['x-admin-passcode'] !== ADMIN_PASSCODE) {
+          sendJson(res, 403, { error: 'Thiếu hoặc sai passcode Admin 2 lớp.' });
+          return;
+        }
+        const id = decodeURIComponent(aiLogMatch[1]);
+        const body = await readJsonBody(req);
+        const nextStatus = String(body.status || 'Đã rà soát');
+        const logRow = db.prepare('SELECT * FROM ai_conversations WHERE id = ?').get(id);
+        db.prepare('UPDATE ai_conversations SET status = ? WHERE id = ?').run(nextStatus, id);
+
+        let createdTicket = null;
+        if (nextStatus === 'Đã ẩn & Chuyển chuyên gia' && logRow) {
+          const ticketCount = db.prepare('SELECT COUNT(*) AS cnt FROM expert_tickets').get().cnt;
+          const ticketId = `TK-${105 + ticketCount}`;
+          const createdAt = getTodayIso();
+          const category = inferExpertCategory(logRow.question);
+          db.prepare(`
+            INSERT INTO expert_tickets (id, farmer, crop, question, category, status, sla_hours_left, ai_confidence, reply, rating, image_data_url, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).run(
+            ticketId,
+            'Chuyển từ Nhật ký an toàn AI',
+            logRow.crop || 'Cây trồng thí điểm',
+            logRow.question,
+            category,
+            'Chờ chuyên gia',
+            24,
+            'Cảnh báo an toàn AI (Admin chuyển)',
+            '',
+            null,
+            null,
+            createdAt
+          );
+          createdTicket = {
+            id: ticketId,
+            farmer: 'Chuyển từ Nhật ký an toàn AI',
+            crop: logRow.crop || 'Cây trồng thí điểm',
+            question: logRow.question,
+            category,
+            status: 'Chờ chuyên gia',
+            slaHoursLeft: 24,
+            aiConfidence: 'Cảnh báo an toàn AI (Admin chuyển)',
+            reply: '',
+            rating: null,
+            imageDataUrl: null,
+            createdAt,
+          };
+        }
+
+        sendJson(res, 200, { ok: true, id, createdTicket });
+        return;
+      }
+
+      // 15. Enterprise Demands, Offers & Expert Recommendations Bridge
+      if (req.method === 'POST' && pathname === '/api/demands') {
+        const user = requireAuth(req, res, ['enterprise']);
+        if (!user) return;
+        const body = await readJsonBody(req);
+        if (!body.company || !body.volume) {
+          sendJson(res, 400, { error: 'Vui lòng nhập tên doanh nghiệp và sản lượng cần mua.' });
+          return;
+        }
+        const id = `d-${Date.now().toString().slice(-6)}`;
+        const createdAt = getTodayIso();
+        const needsExpertMatch = body.needsExpertMatch ? 1 : 0;
+        const technicalNote = String(body.technicalNote || '').trim();
+        const status = 'Đang mở';
+        db.prepare(`
+          INSERT INTO enterprise_demands (id, company, crop, volume, standard, region, price_range, status, needs_expert_match, technical_note, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          id,
+          String(body.company).trim(),
+          String(body.crop || 'Cà chua / Dưa chuột'),
+          String(body.volume).trim(),
+          String(body.standard || 'VietGAP + Sơ kiểm Mức 1 ≥ 80%'),
+          String(body.region || 'Địa bàn thí điểm 1'),
+          String(body.priceRange || 'Thỏa thuận'),
+          status,
+          needsExpertMatch,
+          technicalNote,
+          createdAt
+        );
+        sendJson(res, 201, {
+          demand: {
+            id,
+            company: String(body.company).trim(),
+            crop: String(body.crop || 'Cà chua / Dưa chuột'),
+            volume: String(body.volume).trim(),
+            standard: String(body.standard || 'VietGAP + Sơ kiểm Mức 1 ≥ 80%'),
+            region: String(body.region || 'Địa bàn thí điểm 1'),
+            priceRange: String(body.priceRange || 'Thỏa thuận'),
+            status,
+            needsExpertMatch: Boolean(needsExpertMatch),
+            technicalNote,
+            createdAt,
+          },
+        });
+        return;
+      }
+
+      const demandPatchMatch = pathname.match(/^\/api\/demands\/([^/]+)$/);
+      if (req.method === 'PATCH' && demandPatchMatch) {
+        const user = requireAuth(req, res, ['enterprise']);
+        if (!user) return;
+        const id = decodeURIComponent(demandPatchMatch[1]);
+        const existing = db.prepare('SELECT * FROM enterprise_demands WHERE id = ?').get(id);
+        if (!existing) {
+          sendJson(res, 404, { error: 'Không tìm thấy nhu cầu thu mua.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        const nextStatus =
+          body.status !== undefined ? String(body.status).trim() : existing.status || 'Đang mở';
+        if (!['Đang mở', 'Đã đủ nguồn cung'].includes(nextStatus)) {
+          sendJson(res, 400, { error: 'Trạng thái nhu cầu không hợp lệ.' });
+          return;
+        }
+        const nextNeedsMatch =
+          body.needsExpertMatch !== undefined
+            ? body.needsExpertMatch
+              ? 1
+              : 0
+            : existing.needs_expert_match;
+        const nextTechNote =
+          body.technicalNote !== undefined
+            ? String(body.technicalNote).trim()
+            : existing.technical_note || '';
+        db.prepare(
+          'UPDATE enterprise_demands SET status = ?, needs_expert_match = ?, technical_note = ? WHERE id = ?'
+        ).run(nextStatus, nextNeedsMatch, nextTechNote, id);
+        sendJson(res, 200, {
+          ok: true,
+          demand: {
+            id: existing.id,
+            company: existing.company,
+            crop: existing.crop,
+            volume: existing.volume,
+            standard: existing.standard,
+            region: existing.region,
+            priceRange: existing.price_range,
+            status: nextStatus,
+            needsExpertMatch: Boolean(nextNeedsMatch),
+            technicalNote: nextTechNote,
+            createdAt: existing.created_at,
+          },
+        });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/offers') {
+        const user = requireAuth(req, res, ['enterprise']);
+        if (!user) return;
+        const body = await readJsonBody(req);
+        const offerKey = String(body.offerKey || '').trim();
+        if (!offerKey) {
+          sendJson(res, 400, { error: 'Thiếu mã đề nghị.' });
+          return;
+        }
+        const companyName = String(body.companyName || user.organization || user.fullName).trim();
+        const farmListingId = String(body.farmListingId || '').trim();
+        const farmName = String(body.farmName || 'Vùng trồng đạt chuẩn').trim();
+        const batchCode = String(body.batchCode || '').trim();
+        const cropName = String(body.cropName || '').trim();
+        const message = String(body.message || 'Đề nghị hợp tác thu mua theo tiêu chuẩn Sơ kiểm Mức 1.').trim();
+        const proposedPrice = String(body.proposedPrice || '').trim();
+        const proposedVolume = String(body.proposedVolume || '').trim();
+        const recommendationId = String(body.recommendationId || '').trim();
+        const endorsedByExpert = String(body.endorsedByExpert || '').trim();
+        const expertNote = String(body.expertNote || '').trim();
+
+        const existing = db.prepare('SELECT * FROM enterprise_offers WHERE offer_key = ?').get(offerKey);
+        if (existing) {
+          if (existing.status === 'Đã hủy' || existing.status === 'Đã từ chối') {
+            const nextStatus = 'Chờ nông dân phản hồi';
+            const updatedAt = getTodayIso();
+            db.prepare(`
+              UPDATE enterprise_offers
+              SET enterprise_user_id = ?, company_name = ?, farm_listing_id = ?, farm_name = ?, batch_code = ?, crop_name = ?, message = ?, proposed_price = ?, proposed_volume = ?, recommendation_id = ?, endorsed_by_expert = ?, expert_note = ?, status = ?, created_at = ?
+              WHERE id = ?
+            `).run(
+              user.id,
+              companyName,
+              farmListingId || existing.farm_listing_id,
+              farmName || existing.farm_name,
+              batchCode || existing.batch_code,
+              cropName || existing.crop_name,
+              message,
+              proposedPrice,
+              proposedVolume,
+              recommendationId || existing.recommendation_id || '',
+              endorsedByExpert || existing.endorsed_by_expert || '',
+              expertNote || existing.expert_note || '',
+              nextStatus,
+              updatedAt,
+              existing.id
+            );
+            if (recommendationId) {
+              db.prepare(
+                "UPDATE expert_recommendations SET status = 'Doanh nghiệp đã gửi đề nghị', linked_offer_id = ? WHERE id = ?"
+              ).run(existing.id, recommendationId);
+            }
+            sendJson(res, 201, {
+              ok: true,
+              offerKey,
+              offer: {
+                id: existing.id,
+                offerKey,
+                enterpriseUserId: user.id,
+                companyName,
+                farmListingId: farmListingId || existing.farm_listing_id,
+                farmName: farmName || existing.farm_name,
+                batchCode: batchCode || existing.batch_code,
+                cropName: cropName || existing.crop_name,
+                message,
+                proposedPrice,
+                proposedVolume,
+                recommendationId: recommendationId || existing.recommendation_id || '',
+                endorsedByExpert: endorsedByExpert || existing.endorsed_by_expert || '',
+                expertNote: expertNote || existing.expert_note || '',
+                status: nextStatus,
+                createdAt: updatedAt,
+              },
+            });
+            return;
+          }
+
+          sendJson(res, 200, {
+            ok: true,
+            offerKey,
+            offer: {
+              id: existing.id,
+              offerKey: existing.offer_key,
+              enterpriseUserId: existing.enterprise_user_id,
+              companyName: existing.company_name,
+              farmListingId: existing.farm_listing_id,
+              farmName: existing.farm_name,
+              batchCode: existing.batch_code,
+              cropName: existing.crop_name,
+              message: existing.message,
+              proposedPrice: existing.proposed_price || '',
+              proposedVolume: existing.proposed_volume || '',
+              recommendationId: existing.recommendation_id || '',
+              endorsedByExpert: existing.endorsed_by_expert || '',
+              expertNote: existing.expert_note || '',
+              status: existing.status,
+              createdAt: existing.created_at,
+            },
+          });
+          return;
+        }
+
+        const id = `OFF-${Date.now().toString().slice(-6)}`;
+        const createdAt = getTodayIso();
+        const status = 'Chờ nông dân phản hồi';
+
+        db.prepare(`
+          INSERT INTO enterprise_offers (id, offer_key, enterprise_user_id, company_name, farm_listing_id, farm_name, batch_code, crop_name, message, proposed_price, proposed_volume, recommendation_id, endorsed_by_expert, expert_note, status, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          id,
+          offerKey,
+          user.id,
+          companyName,
+          farmListingId,
+          farmName,
+          batchCode,
+          cropName,
+          message,
+          proposedPrice,
+          proposedVolume,
+          recommendationId,
+          endorsedByExpert,
+          expertNote,
+          status,
+          createdAt
+        );
+
+        if (recommendationId) {
+          db.prepare(
+            "UPDATE expert_recommendations SET status = 'Doanh nghiệp đã gửi đề nghị', linked_offer_id = ? WHERE id = ?"
+          ).run(id, recommendationId);
+        }
+
+        sendJson(res, 201, {
+          ok: true,
+          offerKey,
+          offer: {
+            id,
+            offerKey,
+            enterpriseUserId: user.id,
+            companyName,
+            farmListingId,
+            farmName,
+            batchCode,
+            cropName,
+            message,
+            proposedPrice,
+            proposedVolume,
+            recommendationId,
+            endorsedByExpert,
+            expertNote,
+            status,
+            createdAt,
+          },
+        });
+        return;
+      }
+
+      const cancelOfferMatch = pathname.match(/^\/api\/offers\/([^/]+)\/cancel$/);
+      if (req.method === 'PATCH' && cancelOfferMatch) {
+        const user = requireAuth(req, res, ['enterprise']);
+        if (!user) return;
+        const id = decodeURIComponent(cancelOfferMatch[1]);
+        const existing = db.prepare('SELECT * FROM enterprise_offers WHERE id = ?').get(id);
+        if (!existing) {
+          sendJson(res, 404, { error: 'Không tìm thấy đề nghị hợp tác.' });
+          return;
+        }
+        if (existing.status !== 'Chờ nông dân phản hồi') {
+          sendJson(res, 400, { error: 'Chỉ có thể hủy đề nghị đang chờ nông dân phản hồi.' });
+          return;
+        }
+        db.prepare("UPDATE enterprise_offers SET status = 'Đã hủy' WHERE id = ?").run(id);
+        sendJson(res, 200, { ok: true, id, offerKey: existing.offer_key, status: 'Đã hủy' });
+        return;
+      }
+
+      const respondOfferMatch = pathname.match(/^\/api\/offers\/([^/]+)\/respond$/);
+      if (req.method === 'PATCH' && respondOfferMatch) {
+        const user = requireAuth(req, res, ['farmer']);
+        if (!user) return;
+        const id = decodeURIComponent(respondOfferMatch[1]);
+        const body = await readJsonBody(req);
+        const status = String(body.status || '').trim();
+        if (!['Đã chấp nhận', 'Đã từ chối'].includes(status)) {
+          sendJson(res, 400, { error: 'Trạng thái phản hồi không hợp lệ.' });
+          return;
+        }
+        const existing = db.prepare('SELECT id FROM enterprise_offers WHERE id = ?').get(id);
+        if (!existing) {
+          sendJson(res, 404, { error: 'Không tìm thấy đề nghị hợp tác.' });
+          return;
+        }
+        db.prepare('UPDATE enterprise_offers SET status = ? WHERE id = ?').run(status, id);
+        sendJson(res, 200, { ok: true, id, status });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/recommendations') {
+        const user = requireAuth(req, res, ['expert']);
+        if (!user) return;
+        const body = await readJsonBody(req);
+        const farmListingId = String(body.farmListingId || '').trim();
+        const technicalNote = String(body.technicalNote || '').trim();
+        if (!farmListingId || !technicalNote) {
+          sendJson(res, 400, { error: 'Vui lòng chọn vùng trồng và nhập nhận định kỹ thuật.' });
+          return;
+        }
+        const listing = db.prepare('SELECT * FROM farm_listings WHERE id = ?').get(farmListingId);
+        if (!listing) {
+          sendJson(res, 404, { error: 'Không tìm thấy vùng trồng trong danh sách đạt chuẩn.' });
+          return;
+        }
+        const demandId = String(body.demandId || '').trim();
+        const demandRow = demandId
+          ? db.prepare('SELECT * FROM enterprise_demands WHERE id = ?').get(demandId)
+          : null;
+
+        const id = `REC-${Date.now().toString().slice(-6)}`;
+        const createdAt = getTodayIso();
+        const demandCompany = demandRow
+          ? demandRow.company
+          : String(body.demandCompany || 'Đề xuất chủ động cho Doanh nghiệp').trim();
+        const demandCrop = demandRow ? demandRow.crop : String(body.demandCrop || listing.crop_name).trim();
+        const suggestedVolume = String(body.suggestedVolume || listing.estimated_yield || '').trim();
+        const status = 'Chờ doanh nghiệp xem';
+
+        db.prepare(`
+          INSERT INTO expert_recommendations (id, demand_id, demand_company, demand_crop, farm_listing_id, farm_name, batch_code, crop_name, compliance_score, level2_status, expert_user_id, expert_name, expert_specialty, technical_note, suggested_volume, status, linked_offer_id, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          id,
+          demandId,
+          demandCompany,
+          demandCrop,
+          listing.id,
+          listing.farm_name,
+          listing.batch_code,
+          listing.crop_name,
+          listing.compliance_score,
+          listing.level2_status,
+          user.id,
+          user.fullName,
+          user.specialty || '',
+          technicalNote,
+          suggestedVolume,
+          status,
+          '',
+          createdAt
+        );
+
+        sendJson(res, 201, {
+          recommendation: {
+            id,
+            demandId,
+            demandCompany,
+            demandCrop,
+            farmListingId: listing.id,
+            farmName: listing.farm_name,
+            batchCode: listing.batch_code,
+            cropName: listing.crop_name,
+            complianceScore: listing.compliance_score,
+            level2Status: listing.level2_status,
+            expertUserId: user.id,
+            expertName: user.fullName,
+            expertSpecialty: user.specialty || '',
+            technicalNote,
+            suggestedVolume,
+            status,
+            linkedOfferId: '',
+            createdAt,
+          },
+        });
+        return;
+      }
+
+      const recStatusMatch = pathname.match(/^\/api\/recommendations\/([^/]+)\/status$/);
+      if (req.method === 'PATCH' && recStatusMatch) {
+        const user = requireAuth(req, res, ['enterprise']);
+        if (!user) return;
+        const id = decodeURIComponent(recStatusMatch[1]);
+        const body = await readJsonBody(req);
+        const status = String(body.status || '').trim();
+        if (!['Đã bỏ qua', 'Doanh nghiệp đã gửi đề nghị'].includes(status)) {
+          sendJson(res, 400, { error: 'Trạng thái đề xuất không hợp lệ.' });
+          return;
+        }
+        const existing = db.prepare('SELECT id FROM expert_recommendations WHERE id = ?').get(id);
+        if (!existing) {
+          sendJson(res, 404, { error: 'Không tìm thấy đề xuất chuyên gia.' });
+          return;
+        }
+        db.prepare('UPDATE expert_recommendations SET status = ? WHERE id = ?').run(status, id);
+        sendJson(res, 200, { ok: true, id, status });
+        return;
+      }
+
+      // 16. Admin 2FA Passcode Verification & M7 User/Knowledge Management
+      if (req.method === 'POST' && pathname === '/api/admin/verify-passcode') {
+        const user = requireAuth(req, res, ['expert']);
+        if (!user) return;
+        const body = await readJsonBody(req);
+        if (String(body.passcode || '').trim() !== ADMIN_PASSCODE) {
+          sendJson(res, 403, { error: 'Passcode Admin không chính xác (mã thử: 2026).' });
+          return;
+        }
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/admin/users') {
+        const user = requireAuth(req, res, ['expert']);
+        if (!user) return;
+        if (req.headers['x-admin-passcode'] !== ADMIN_PASSCODE) {
+          sendJson(res, 403, { error: 'Thiếu hoặc sai passcode Admin 2 lớp.' });
+          return;
+        }
+        const users = db.prepare('SELECT * FROM users ORDER BY rowid DESC').all().map(toUserDto);
+        sendJson(res, 200, { users });
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/knowledge') {
+        sendJson(res, 200, { docs: getKnowledgeBase() });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/knowledge') {
+        const user = requireAuth(req, res, ['expert']);
+        if (!user) return;
+        if (req.headers['x-admin-passcode'] !== ADMIN_PASSCODE) {
+          sendJson(res, 403, { error: 'Thiếu hoặc sai passcode Admin 2 lớp.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        try {
+          const doc = upsertKnowledgeDoc(body);
+          sendJson(res, 201, { ok: true, doc, docs: getKnowledgeBase() });
+        } catch (err) {
+          sendJson(res, 400, { error: err.message });
+        }
+        return;
+      }
+
+      // 17. Reset Demo Database
+      if (req.method === 'POST' && pathname === '/api/demo/reset') {
+        seedDatabase(db, true);
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+
+      sendJson(res, 404, { error: 'Endpoint không tồn tại.' });
+    } catch (err) {
+      sendJson(res, 500, { error: err?.message || 'Lỗi máy chủ nội bộ.' });
+    }
+  });
+
+  server.on('close', () => {
+    try {
+      db.close();
+    } catch {
+      // Bỏ qua nếu đã đóng
+    }
+  });
+
+  return server;
+}
+
+const isMainModule =
+  process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isMainModule) {
+  const port = Number(process.env.PORT) || 4000;
+  const server = createApiServer();
+  server.listen(port, '127.0.0.1', () => {
+    console.log(`AgriMentor API & SQLite running at http://127.0.0.1:${port}`);
+  });
+}

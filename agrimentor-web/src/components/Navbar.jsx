@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, useScroll, useSpring } from 'framer-motion';
-import { Menu, X, ShieldCheck, Sprout, LogIn, LogOut, User } from 'lucide-react';
+import { Bell, Menu, X, ShieldCheck, Sprout, LogIn, LogOut, User } from 'lucide-react';
 import { ROLE_LABELS } from '../utils/demoStore';
 
 const NAV_SECTIONS = ['nang-luc', 'nghi-dinh-372', 'bang-gia', 'faq'];
@@ -12,6 +12,8 @@ export default function Navbar({
   onOpenAuth,
   onLogout,
   onOpenSampleTrace,
+  unreadNotificationCount = 0,
+  onOpenNotifications,
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeSection, setActiveSection] = useState('');
@@ -149,6 +151,20 @@ export default function Navbar({
 
         {/* Actions */}
         <div className="hidden items-center gap-2.5 md:flex">
+          <button
+            type="button"
+            onClick={() => onOpenNotifications?.()}
+            aria-label="Mở thông báo canh tác từng ngày"
+            title="Thông báo canh tác từng ngày"
+            className="relative rounded-xl border border-slate-200 p-2 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800"
+          >
+            <Bell className="h-4 w-4" />
+            {unreadNotificationCount > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-extrabold text-white">
+                {unreadNotificationCount}
+              </span>
+            )}
+          </button>
           {currentUser ? (
             <>
               <button
@@ -199,14 +215,29 @@ export default function Navbar({
           )}
         </div>
 
-        {/* Mobile menu button */}
-        <button
-          onClick={() => setMobileOpen((v) => !v)}
-          className="rounded-lg p-2 text-slate-700 hover:bg-slate-100 md:hidden"
-          aria-label="Mở menu"
-        >
-          {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-        </button>
+        {/* Mobile menu & notification buttons */}
+        <div className="flex items-center gap-1.5 md:hidden">
+          <button
+            type="button"
+            onClick={() => onOpenNotifications?.()}
+            aria-label="Mở thông báo canh tác từng ngày"
+            className="relative rounded-lg p-2 text-slate-700 hover:bg-slate-100"
+          >
+            <Bell className="h-5 w-5" />
+            {unreadNotificationCount > 0 && (
+              <span className="absolute top-0.5 right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-extrabold text-white">
+                {unreadNotificationCount}
+              </span>
+            )}
+          </button>
+          <button
+            onClick={() => setMobileOpen((v) => !v)}
+            className="rounded-lg p-2 text-slate-700 hover:bg-slate-100"
+            aria-label="Mở menu"
+          >
+            {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile Menu */}

@@ -27,6 +27,7 @@ export const PILOT_CROPS = [
         dayStart: 0,
         dayEnd: 7,
         stage: 'Giai đoạn 1 (0–7 ngày): Chuẩn bị đất & xuống giống',
+        method: 'Cày ải phơi đất + bón lót hữu cơ Trichoderma + lên luống cao 25–30 cm',
         tech: 'Đất đạt QCVN 03-MT:2015/BTNMT; giống có hóa đơn rõ ràng (Mục 4.2).',
         action: 'Cày ải phơi đất 7–10 ngày, bón lót vôi bột + phân hữu cơ ủ Trichoderma, lên luống cao 25–30 cm.',
         rule: 'Nhắc chụp hóa đơn giống; cấm dùng phân chuồng tươi.',
@@ -35,6 +36,7 @@ export const PILOT_CROPS = [
         dayStart: 8,
         dayEnd: 30,
         stage: 'Giai đoạn 2 (8–30 ngày): Phát triển thân lá & làm giàn',
+        method: 'Làm giàn chữ A + tỉa nhánh phụ + tưới rãnh/nhỏ giọt',
         tech: 'Nước tưới đạt QCVN 08-MT:2015/BTNMT (Mục 4.4).',
         action: 'Cắm cọc làm giàn chữ A khi cây cao 25–30 cm; tỉa nhánh phụ; bón thúc đợt 1 NPK trong danh mục.',
         rule: 'Nhắc lịch làm giàn tuần 2–3 để phòng nấm sương mai.',
@@ -43,6 +45,7 @@ export const PILOT_CROPS = [
         dayStart: 31,
         dayEnd: 65,
         stage: 'Giai đoạn 3 (31–65 ngày): Ra hoa, đậu quả & nuôi quả',
+        method: 'Phòng trừ tổng hợp IPM (bẫy dính vàng) + bổ sung Canxi-Bo + sinh học',
         tech: 'Áp dụng IPM, chỉ dùng thuốc trong Danh mục cho phép tại VN (Mục 4.6).',
         action: 'Treo bẫy dính vàng trừ bọ phấn trắng; bổ sung Canxi-Bo; ưu tiên chế phẩm sinh học (Abamectin, Bt).',
         rule: 'Tự động cảnh báo thời gian cách ly (PHI) 5–14 ngày tùy hoạt chất.',
@@ -51,6 +54,7 @@ export const PILOT_CROPS = [
         dayStart: 66,
         dayEnd: 95,
         stage: 'Giai đoạn 4 (66–95 ngày): Thu hoạch & sơ chế',
+        method: 'Kiểm tra đủ ngày cách ly PHI + thu hái sáng sớm + đóng thùng dán QR',
         tech: 'Đảm bảo đủ ngày PHI trước khi hái (Mục 4.6.5); dụng cụ sạch.',
         action: 'Thu hái sáng sớm/chiều mát; phân loại, đóng thùng và gắn mã QR truy xuất theo lô.',
         rule: 'Khóa xuất mã QR nếu chưa đủ ngày PHI hoặc điểm Sơ kiểm Mức 1 < 80%.',
@@ -74,6 +78,7 @@ export const PILOT_CROPS = [
         dayStart: 0,
         dayEnd: 5,
         stage: 'Giai đoạn 1 (0–5 ngày): Xử lý đất & gieo hạt',
+        method: 'Làm tơi đất + xử lý nấm sinh học Trichoderma + gieo mật độ chuẩn',
         tech: 'Đất sạch, không gần nguồn nước thải công nghiệp.',
         action: 'Làm đất tơi xốp, xử lý nấm đất bằng chế phẩm sinh học.',
         rule: 'Lưu ảnh bao bì hạt giống vào nhật ký.',
@@ -82,6 +87,7 @@ export const PILOT_CROPS = [
         dayStart: 6,
         dayEnd: 20,
         stage: 'Giai đoạn 2 (6–20 ngày): Chăm sóc & tưới tiêu',
+        method: 'Che lưới chắn côn trùng + tưới phun mưa nhẹ + phân hữu cơ vi sinh',
         tech: 'Nước tưới hợp chuẩn, không dùng đạm urê quá liều.',
         action: 'Dùng nhà lưới hoặc bẫy sinh học; ưu tiên phân hữu cơ vi sinh.',
         rule: 'Cảnh báo ngừng phân đạm ít nhất 7 ngày trước thu hoạch.',
@@ -90,6 +96,7 @@ export const PILOT_CROPS = [
         dayStart: 21,
         dayEnd: 35,
         stage: 'Giai đoạn 3 (21–35 ngày): Cách ly & thu hoạch',
+        method: 'Ngừng phân đạm 7 ngày + kiểm tra PHI + cắt sáng sớm sơ chế sạch',
         tech: 'Kiểm tra đủ PHI tuyệt đối trước khi cắt.',
         action: 'Thu hoạch vào sáng sớm, đóng gói tại khu sơ chế sạch, dán tem QR lô.',
         rule: 'Hệ thống đối chiếu ngày phun/bón cuối trước khi cấp QR.',
@@ -113,6 +120,7 @@ export const PILOT_CROPS = [
         dayStart: 0,
         dayEnd: 60,
         stage: 'Giai đoạn 1 (0–60 ngày): Sau thu hoạch & cắt tỉa cành',
+        method: 'Tỉa tán thông thoáng + bón phân hữu cơ hoai mục + rải vôi nâng pH',
         tech: 'Vệ sinh vườn, thu gom cành bệnh tiêu hủy đúng quy định.',
         action: 'Bón phân hữu cơ hoai mục, vôi cải tạo pH đất.',
         rule: 'Ghi nhận nhật ký cải tạo đất theo quý.',
@@ -121,6 +129,7 @@ export const PILOT_CROPS = [
         dayStart: 61,
         dayEnd: 150,
         stage: 'Giai đoạn 2 (61–150 ngày): Ra hoa, đậu quả & bao trái',
+        method: 'Bao trái chống ruồi vàng + IPM sinh học + bổ sung trung vi lượng',
         tech: 'Quản lý dịch hại tổng hợp IPM, hạn chế thuốc hóa học.',
         action: 'Bao trái chống ruồi vàng, bổ sung trung vi lượng.',
         rule: 'Kiểm soát MRL theo thị trường đích.',
@@ -196,9 +205,62 @@ export const COMPLIANCE_CRITERIA = [
   { id: 'c10', label: 'Phân lô rõ ràng và gắn mã QR truy xuất nguồn gốc', weight: 8, mandatory: false },
 ];
 
+export const FARM_REGION_OPTIONS = [
+  'Đồng bằng sông Hồng',
+  'Đồng bằng sông Cửu Long',
+  'Tây Nguyên (Cao nguyên)',
+  'Đông Nam Bộ',
+  'Bắc Trung Bộ & Duyên hải miền Trung',
+  'Trung du & Miền núi phía Bắc',
+];
+
+export const FARM_TERRAIN_OPTIONS = [
+  {
+    value: 'Đất phù sa đồng bằng',
+    advice: 'Ưu tiên lên luống cao 25–30 cm, đánh rãnh thoát nước tốt vào mùa mưa để tránh thối rễ.',
+  },
+  {
+    value: 'Đất đỏ bazan cao nguyên',
+    advice: 'Tầng đất dày, giàu dinh dưỡng; chú ý phủ gốc giữ ẩm mùa khô và bón vôi cân bằng pH (5.5–6.5).',
+  },
+  {
+    value: 'Đất đồi dốc / trung du',
+    advice: 'Trồng theo đường đồng mức, tủ gốc rơm rạ chống rửa trôi phân bón và xói mòn đất.',
+  },
+  {
+    value: 'Đất ven biển / nhiễm mặn nhẹ',
+    advice: 'Đo độ mặn EC nước tưới định kỳ, ưu tiên giống chịu mặn và bón bổ sung hữu cơ cải tạo đất.',
+  },
+  {
+    value: 'Nhà màng / giá thể công nghệ cao',
+    advice: 'Kiểm soát ẩm độ nhà màng, tưới nhỏ giọt châm phân tự động và treo bẫy dính ngăn côn trùng.',
+  },
+];
+
+export const FARM_CAPITAL_OPTIONS = [
+  {
+    value: 'Dưới 20 triệu đ/vụ',
+    advice: 'Tối ưu chi phí: tận dụng phân hữu cơ ủ tại chỗ, làm giàn tre/gỗ, ưu tiên bẫy dính & chế phẩm Bt.',
+  },
+  {
+    value: '20 – 50 triệu đ/vụ',
+    advice: 'Mức cân bằng cho VietGAP: đầu tư giống chuẩn, phủ màng nông nghiệp, tưới rãnh/béc và sơ kiểm Mức 1.',
+  },
+  {
+    value: '50 – 150 triệu đ/vụ',
+    advice: 'Đủ điều kiện lắp tưới nhỏ giọt bán tự động, nhà lưới đơn giản và gửi mẫu kiểm định Mức 2.',
+  },
+  {
+    value: 'Trên 150 triệu đ/vụ',
+    advice: 'Phù hợp nhà màng, cảm biến ẩm độ/EC và hướng tới chứng nhận GLOBALG.A.P. xuất khẩu.',
+  },
+];
+
 export const INITIAL_FARM_PROFILE = {
   farmName: 'Hộ nông dân Thí điểm #01 — HTX Địa bàn 1',
-  region: 'Địa bàn thí điểm 1',
+  region: 'Đồng bằng sông Hồng',
+  terrain: 'Đất phù sa đồng bằng',
+  capitalBudget: '20 – 50 triệu đ/vụ',
   areaHa: 0.5,
   cropId: 'tomato',
   targetStandard: 'VietGAP (TCVN 11892-1:2017)',

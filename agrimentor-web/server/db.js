@@ -213,6 +213,18 @@ export function createDatabase(dbPath = DEFAULT_DB_PATH) {
     // Cột meeting_link đã tồn tại
   }
 
+  const plotAlterStmts = [
+    "ALTER TABLE farms_plots ADD COLUMN terrain TEXT NOT NULL DEFAULT 'Đất phù sa đồng bằng';",
+    "ALTER TABLE farms_plots ADD COLUMN capital_budget TEXT NOT NULL DEFAULT '20 – 50 triệu đ/vụ';",
+  ];
+  for (const stmt of plotAlterStmts) {
+    try {
+      db.exec(stmt);
+    } catch {
+      // Cột đã tồn tại
+    }
+  }
+
   const demandAlterStmts = [
     "ALTER TABLE enterprise_demands ADD COLUMN status TEXT NOT NULL DEFAULT 'Đang mở';",
     'ALTER TABLE enterprise_demands ADD COLUMN needs_expert_match INTEGER NOT NULL DEFAULT 0;',

@@ -466,6 +466,8 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
             ? {
                 farmName: plot.farm_name,
                 region: plot.region,
+                terrain: plot.terrain || 'Đất phù sa đồng bằng',
+                capitalBudget: plot.capital_budget || '20 – 50 triệu đ/vụ',
                 areaHa: plot.area_ha,
                 cropId: plot.crop_id,
                 targetStandard: plot.target_standard,
@@ -540,12 +542,14 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
           : JSON.parse(currentPlot?.checked_ids_json || '[]');
         db.prepare(`
           UPDATE farms_plots
-          SET user_id = ?, farm_name = ?, region = ?, area_ha = ?, crop_id = ?, target_standard = ?, planting_date = ?, checked_ids_json = ?, updated_at = ?
+          SET user_id = ?, farm_name = ?, region = ?, terrain = ?, capital_budget = ?, area_ha = ?, crop_id = ?, target_standard = ?, planting_date = ?, checked_ids_json = ?, updated_at = ?
           WHERE id = ?
         `).run(
           user.id,
           profile.farmName || currentPlot.farm_name,
           profile.region || currentPlot.region,
+          profile.terrain || currentPlot.terrain || 'Đất phù sa đồng bằng',
+          profile.capitalBudget || currentPlot.capital_budget || '20 – 50 triệu đ/vụ',
           Number(profile.areaHa) || currentPlot.area_ha,
           profile.cropId || currentPlot.crop_id,
           profile.targetStandard || currentPlot.target_standard,

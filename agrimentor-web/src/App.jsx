@@ -7,6 +7,11 @@ import PublicTracePage from './components/PublicTracePage';
 import AuthView from './components/AuthView';
 import FloatingChatbot from './components/FloatingChatbot';
 import {
+  DailyDiaryPopup,
+  NotificationSlideDrawer,
+  buildDailyNotifications,
+} from './components/FarmerNotificationCenter';
+import {
   INITIAL_ACCOUNTS,
   INITIAL_FARM_PROFILE,
   INITIAL_FARMING_LOGS,
@@ -44,6 +49,19 @@ export default function App() {
     parseTraceBatchFromHash() ? 'trace' : 'landing'
   ); // landing | auth | farmer | enterprise | expert | trace
   const [isChatbotOpen, setIsChatbotOpen] = useState(false);
+  const [farmerTargetTab, setFarmerTargetTab] = useState('ai');
+  const [farmerTabSeq, setFarmerTabSeq] = useState(0);
+  const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+  const [readNotificationIds, setReadNotificationIds] = useState(() =>
+    loadState('readNotificationIds', [])
+  );
+  const [showDailyPopup, setShowDailyPopup] = useState(() => {
+    try {
+      return window.sessionStorage.getItem('agrimentor_daily_popup_seen') !== '1';
+    } catch {
+      return true;
+    }
+  });
 
   const [apiOnline, setApiOnline] = useState(false);
   const [adminPasscode, setAdminPasscode] = useState('');
@@ -185,6 +203,7 @@ export default function App() {
   useEffect(() => saveState('appointments', appointments), [appointments]);
   useEffect(() => saveState('level2Requests', level2Requests), [level2Requests]);
   useEffect(() => saveState('aiSafetyLogs', aiSafetyLogs), [aiSafetyLogs]);
+  useEffect(() => saveState('readNotificationIds', readNotificationIds), [readNotificationIds]);
 
   // Listen to hash changes (#/trace/:batchCode)
   useEffect(() => {
@@ -1041,6 +1060,30 @@ export default function App() {
     );
   };
 
+  const closeDailyPopup = () => {
+    setShowDailyPopup(false);
+    try {
+      window.sessionStorage.setItem('agrimentor_daily_popup_seen', '1');
+    } catch {
+      // Bỏ qua nếu sessionStorage bị chặn
+    }
+  };
+
+  const handleNavigateFarmerTab = (targetTab = 'ai') => {
+    setFarmerTargetTab(targetTab);
+    setFarmerTabSeq((s) => s + 1);
+    if (currentUser?.role === 'farmer') {
+      navigateToView('farmer');
+    } else {
+      openAuthView('login', 'farmer');
+    }
+  };
+
+  const dailyNotificationSummary = buildDailyNotifications({ farmProfile, logs });
+  const unreadNotificationCount = dailyNotificationSummary.items.filter(
+    (item) => item.unreadDefault && !readNotificationIds.includes(item.id)
+  ).length;
+
   const viewKey = activeView === 'trace' ? `trace-${traceBatchCode}` : activeView;
 
   return (
@@ -1053,6 +1096,8 @@ export default function App() {
           onOpenAuth={openAuthView}
           onLogout={() => handleLogout()}
           onOpenSampleTrace={() => openTracePage(batches[0]?.code || 'AM-TOM-2026-089')}
+          unreadNotificationCount={unreadNotificationCount}
+          onOpenNotifications={() => setIsNotificationOpen(true)}
         />
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
@@ -1119,6 +1164,9 @@ export default function App() {
                 onLogAiSafety={handleLogAiSafety}
                 onAskAi={handleAskAi}
                 onOpenChatbot={() => setIsChatbotOpen(true)}
+                initialSubTab={farmerTargetTab}
+                tabSwitchSeq={farmerTabSeq}
+                onOpenNotifications={() => setIsNotificationOpen(true)}
                 chatMessages={chatMessages}
                 setChatMessages={setChatMessages}
                 batches={batches}
@@ -1157,6 +1205,29 @@ export default function App() {
           onOpenExpertTab={() => navigateToView('farmer')}
           chatMessages={chatMessages}
           setChatMessages={setChatMessages}
+        />
+        <DailyDiaryPopup
+          isOpen={showDailyPopup}
+          onClose={closeDailyPopup}
+          farmProfile={farmProfile}
+          logs={logs}
+          onGoToDiary={() => handleNavigateFarmerTab('logs')}
+          onGoToRoadmap={() => handleNavigateFarmerTab('ai')}
+          onOpenSlideFeed={() => setIsNotificationOpen(true)}
+        />
+        <NotificationSlideDrawer
+          isOpen={isNotificationOpen}
+          onClose={() => setIsNotificationOpen(false)}
+          farmProfile={farmProfile}
+          logs={logs}
+          readIds={readNotificationIds}
+          onMarkRead={(id) =>
+            setReadNotificationIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
+          }
+          onMarkAllRead={(ids) =>
+            setReadNotificationIds((prev) => Array.from(new Set([...prev, ...ids])))
+          }
+          onNavigateTarget={(targetTab) => handleNavigateFarmerTab(targetTab)}
         />
       </div>
     </MotionConfig>

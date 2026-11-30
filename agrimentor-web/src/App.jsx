@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { CheckCircle2, X } from 'lucide-react';
 import Navbar from './components/Navbar';
 import LandingSections from './components/LandingSections';
 import InteractivePortals from './components/InteractivePortals';
@@ -49,6 +50,8 @@ export default function App() {
     parseTraceBatchFromHash() ? 'trace' : 'landing'
   ); // landing | auth | farmer | enterprise | expert | trace
   const [isChatbotOpen, setIsChatbotOpen] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
+  const toastTimerRef = useRef(null);
   const [farmerTargetTab, setFarmerTargetTab] = useState('ai');
   const [farmerTabSeq, setFarmerTabSeq] = useState(0);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
@@ -365,15 +368,34 @@ export default function App() {
     return res;
   };
 
+  const showToast = (msg) => {
+    setToastMessage(msg);
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => {
+      setToastMessage('');
+    }, 3000);
+  };
+
   const handleLogout = (nextRole) => {
+    const prevName = currentUser?.fullName;
     setAuthToken('');
     setAdminPasscode('');
     setCurrentUser(null);
+    setIsNotificationOpen(false);
+    setShowDailyPopup(false);
     if (nextRole && PORTAL_VIEWS.includes(nextRole)) {
       openAuthView('login', nextRole);
     } else {
       navigateToView('landing');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+    showToast(
+      prevName
+        ? `Đã đăng xuất tài khoản ${prevName}.`
+        : 'Đã đăng xuất thành công.'
+    );
   };
 
   const handleResetDemo = async () => {
@@ -1147,6 +1169,29 @@ export default function App() {
           unreadNotificationCount={unreadNotificationCount}
           onOpenNotifications={() => setIsNotificationOpen(true)}
         />
+        <AnimatePresence>
+          {toastMessage && (
+            <motion.div
+              role="status"
+              initial={{ opacity: 0, y: -16, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -12, scale: 0.96 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              className="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 rounded-full border border-emerald-200 bg-[#132A1C] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-xl"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+              <span>{toastMessage}</span>
+              <button
+                type="button"
+                onClick={() => setToastMessage('')}
+                aria-label="Đóng thông báo"
+                className="rounded-full p-0.5 text-white/75 hover:bg-white/15 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={viewKey}

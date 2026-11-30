@@ -208,6 +208,15 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
     return toUserDto(userRow);
   };
 
+  const getOptionalAuthUser = (req) => {
+    const authHeader = req.headers.authorization || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const decoded = verifyToken(token);
+    if (!decoded) return null;
+    const userRow = db.prepare('SELECT * FROM users WHERE id = ?').get(decoded.sub);
+    return userRow ? toUserDto(userRow) : null;
+  };
+
   const server = http.createServer(async (req, res) => {
     if (req.method === 'OPTIONS') {
       res.writeHead(204, {
@@ -858,10 +867,9 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
         return;
       }
 
-      // 14. AI Chat (RAG + Gemini optional) & AI Safety Logs
+      // 14. AI Chat (Public basic mode for guests, deep RAG + Gemini mode when logged in) & AI Safety Logs
       if (req.method === 'POST' && pathname === '/api/ai/chat') {
-        const user = requireAuth(req, res, ['farmer']);
-        if (!user) return;
+        const user = getOptionalAuthUser(req);
         const body = await readJsonBody(req);
         const result = await askAgriMentorAi({
           question: body.question,
@@ -870,12 +878,13 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
           cropAgeDays: body.cropAgeDays,
           targetStandard: body.targetStandard,
           phiStatus: body.phiStatus,
-          imageDataUrl: body.imageDataUrl,
-          history: body.history,
+          imageDataUrl: user ? body.imageDataUrl : null,
+          history: user ? body.history : [],
+          isAuthenticated: Boolean(user),
         });
 
         let safetyLog = null;
-        if (result.riskLevel !== 'Thấp') {
+        if (user && result.riskLevel !== 'Thấp') {
           const id = `AI-LOG-${Date.now().toString().slice(-6)}`;
           const now = new Date();
           const timestamp = `${getTodayIso()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -905,7 +914,12 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
           };
         }
 
-        sendJson(res, 200, { ...result, safetyLog, userId: user.id });
+        sendJson(res, 200, {
+          ...result,
+          safetyLog,
+          userId: user?.id || null,
+          accessTier: user ? 'pro' : 'basic',
+        });
         return;
       }
 

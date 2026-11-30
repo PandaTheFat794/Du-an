@@ -5,6 +5,7 @@ import LandingSections from './components/LandingSections';
 import InteractivePortals from './components/InteractivePortals';
 import PublicTracePage from './components/PublicTracePage';
 import AuthView from './components/AuthView';
+import FloatingChatbot from './components/FloatingChatbot';
 import {
   INITIAL_ACCOUNTS,
   INITIAL_FARM_PROFILE,
@@ -42,6 +43,7 @@ export default function App() {
   const [activeView, setActiveView] = useState(() =>
     parseTraceBatchFromHash() ? 'trace' : 'landing'
   ); // landing | auth | farmer | enterprise | expert | trace
+  const [isChatbotOpen, setIsChatbotOpen] = useState(false);
 
   const [apiOnline, setApiOnline] = useState(false);
   const [adminPasscode, setAdminPasscode] = useState('');
@@ -1116,6 +1118,7 @@ export default function App() {
                 onVerifyAdminPasscode={handleVerifyAdminPasscode}
                 onLogAiSafety={handleLogAiSafety}
                 onAskAi={handleAskAi}
+                onOpenChatbot={() => setIsChatbotOpen(true)}
                 chatMessages={chatMessages}
                 setChatMessages={setChatMessages}
                 batches={batches}
@@ -1140,6 +1143,21 @@ export default function App() {
             )}
           </motion.div>
         </AnimatePresence>
+        <FloatingChatbot
+          isOpen={isChatbotOpen}
+          onToggle={() => setIsChatbotOpen((prev) => !prev)}
+          onClose={() => setIsChatbotOpen(false)}
+          currentUser={currentUser}
+          onOpenAuth={openAuthView}
+          farmProfile={farmProfile}
+          logs={logs}
+          onAskAi={handleAskAi}
+          onLogAiSafety={handleLogAiSafety}
+          onEscalateToExpert={handleEscalateToExpert}
+          onOpenExpertTab={() => navigateToView('farmer')}
+          chatMessages={chatMessages}
+          setChatMessages={setChatMessages}
+        />
       </div>
     </MotionConfig>
   );

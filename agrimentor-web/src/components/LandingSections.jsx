@@ -5,7 +5,6 @@ import {
   ShieldAlert,
   QrCode,
   Activity,
-  Sparkles,
   Users,
   Building2,
   ArrowRight,
@@ -31,6 +30,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
   const [openFaq, setOpenFaq] = useState(null);
   const [liveScans, setLiveScans] = useState(1428);
   const [formSent, setFormSent] = useState(false);
+  const [formSubmitting, setFormSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [formData, setFormData] = useState({
     name: '',
@@ -51,6 +51,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (formSubmitting) return;
     setFormError('');
     if (!formData.name.trim()) {
       setFormError('Vui lòng nhập họ và tên.');
@@ -64,16 +65,23 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
       setFormError('Địa chỉ email không hợp lệ.');
       return;
     }
-    if (onSubmitLead) {
-      await onSubmitLead({
-        name: formData.name.trim(),
-        company: formData.company.trim(),
-        phone: `${formData.countryCode} ${formData.phone.trim()}`.trim(),
-        email: formData.email.trim(),
-        note: formData.note.trim(),
-      });
+    setFormSubmitting(true);
+    try {
+      if (onSubmitLead) {
+        await onSubmitLead({
+          name: formData.name.trim(),
+          company: formData.company.trim(),
+          phone: `${formData.countryCode} ${formData.phone.trim()}`.trim(),
+          email: formData.email.trim(),
+          note: formData.note.trim(),
+        });
+      }
+      setFormSent(true);
+    } catch {
+      setFormError('Không thể gửi yêu cầu lúc này. Vui lòng thử lại sau.');
+    } finally {
+      setFormSubmitting(false);
     }
-    setFormSent(true);
   };
 
   return (
@@ -90,15 +98,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#164E2E]/90 via-[#1E663D]/84 to-[#277A4A]/88"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-20"
-          style={{
-            backgroundImage: 'radial-gradient(rgba(255,255,255,0.45) 1px, transparent 1px)',
-            backgroundSize: '24px 24px',
-          }}
+          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#134428]/92 via-[#1B5E37]/86 to-[#226E42]/88"
         />
         <div className="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
           <div className="lg:col-span-7 space-y-6">
@@ -196,9 +196,6 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
       >
         <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
           <div className="lg:col-span-7 space-y-4">
-            <span className="text-sm font-semibold text-[#1B873F]">
-              Chuyên gia đồng hành ngoài ruộng
-            </span>
             <h2 className="font-editorial text-3xl font-bold text-[#132A1C] sm:text-4xl">
               Hỏi kỹ thuật bằng tiếng Việt — nhận lộ trình chuẩn & xuất tem QR trong vài phút
             </h2>
@@ -208,12 +205,14 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
             </p>
             <div className="space-y-2.5 pt-2">
               {[
-                '1. Chọn cây trồng & tiêu chuẩn mục tiêu (VietGAP, ASEAN GAP, GLOBALG.A.P.)',
-                '2. Ghi nhật ký phân bón, thuốc BVTV — tự động cảnh báo thuốc ngoài danh mục',
-                '3. Gặp ca bệnh khó hoặc rủi ro cao: bấm 1 chạm chuyển sang Chuyên gia thật',
+                'Chọn cây trồng & tiêu chuẩn mục tiêu (VietGAP, ASEAN GAP, GLOBALG.A.P.)',
+                'Ghi nhật ký phân bón, thuốc BVTV — tự động cảnh báo thuốc ngoài danh mục',
+                'Gặp ca bệnh khó hoặc rủi ro cao: bấm 1 chạm chuyển sang Chuyên gia thật',
               ].map((step, i) => (
                 <div key={i} className="flex items-center gap-3 rounded-xl border border-[var(--hairline)] bg-white p-3.5">
-                  <Sparkles className="h-4 w-4 shrink-0 text-[#1B873F]" />
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#EFF7F0] font-mono text-xs font-bold text-[#1B873F]">
+                    {i + 1}
+                  </span>
                   <span className="text-sm font-medium text-[#132A1C]">{step}</span>
                 </div>
               ))}
@@ -267,8 +266,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
       <motion.section {...sectionReveal} className="bg-[#E9F3EC] py-16 lg:py-20 border-b border-[var(--hairline)]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
-            <span className="text-sm font-semibold text-[#1B873F]">Bài toán thực địa</span>
-            <h2 className="font-editorial mt-2 text-3xl font-bold text-[#132A1C] sm:text-4xl">
+            <h2 className="font-editorial text-3xl font-bold text-[#132A1C] sm:text-4xl">
               Nông dân, HTX và Doanh nghiệp đang gặp những rào cản này không?
             </h2>
           </div>
@@ -309,8 +307,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
-              <span className="text-sm font-semibold text-[#1B873F]">Phạm vi thí điểm</span>
-              <h2 className="font-editorial mt-2 text-3xl font-bold text-[#132A1C] sm:text-4xl">
+              <h2 className="font-editorial text-3xl font-bold text-[#132A1C] sm:text-4xl">
                 Phù hợp với 03 nhóm cây trồng chủ lực
               </h2>
             </div>
@@ -348,8 +345,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <span className="text-sm font-semibold text-[#1B873F]">Chống giả & Sơ kiểm</span>
-              <h2 className="font-editorial mt-2 text-3xl font-bold text-[#132A1C] sm:text-4xl">
+              <h2 className="font-editorial text-3xl font-bold text-[#132A1C] sm:text-4xl">
                 Năng lực nền tảng AgriMentor
               </h2>
             </div>
@@ -363,17 +359,17 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
                 <span className="text-xs font-semibold text-[#1B873F]">Theo dõi trực tiếp</span>
               </div>
               <div>
-                <div className="font-mono text-lg sm:text-xl font-bold text-[#132A1C]">{liveScans.toLocaleString('vi-VN')}</div>
+                <div className="font-mono tabular-nums text-lg sm:text-xl font-bold text-[#132A1C]">{liveScans.toLocaleString('vi-VN')}</div>
                 <div className="text-xs sm:text-sm text-[#4A6355]">Lượt quét QR</div>
               </div>
               <div className="hidden sm:block h-8 w-px bg-[var(--hairline)]" />
               <div>
-                <div className="font-mono text-lg sm:text-xl font-bold text-[#132A1C]">300 hộ</div>
+                <div className="font-mono tabular-nums text-lg sm:text-xl font-bold text-[#132A1C]">300 hộ</div>
                 <div className="text-xs sm:text-sm text-[#4A6355]">2 địa bàn thí điểm</div>
               </div>
               <div className="hidden sm:block h-8 w-px bg-[var(--hairline)]" />
               <div>
-                <div className="font-mono text-lg sm:text-xl font-bold text-rose-700">03</div>
+                <div className="font-mono tabular-nums text-lg sm:text-xl font-bold text-rose-700">03</div>
                 <div className="text-xs sm:text-sm text-[#4A6355]">Cảnh báo quét lạ</div>
               </div>
             </div>
@@ -406,9 +402,8 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
       {/* 6. HÀNH TRÌNH 4 BƯỚC */}
       <motion.section {...sectionReveal} className="bg-[#F4F8F5] py-16 lg:py-20 border-b border-[var(--hairline)]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-4xl mx-auto">
-            <span className="text-sm font-semibold text-[#1B873F]">Hành trình dữ liệu</span>
-            <h2 className="font-editorial mt-2 text-3xl font-bold text-[#132A1C] sm:text-4xl lg:whitespace-nowrap">
+          <div className="text-center max-w-3xl mx-auto">
+            <h2 className="font-editorial text-3xl font-bold text-[#132A1C] sm:text-4xl text-balance">
               Quy trình khép kín từ đồng ruộng đến bàn ăn
             </h2>
           </div>
@@ -434,9 +429,6 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center">
             <div className="lg:col-span-7 space-y-4">
-              <span className="inline-block rounded-md border border-white/20 bg-white/10 px-3 py-1 text-sm font-semibold text-[#F5FBF6]">
-                Pháp lý & Chuẩn quốc gia
-              </span>
               <h2 className="font-editorial text-3xl font-bold text-[#F5FBF6] sm:text-4xl">
                 Tuân thủ Nghị định 372/2026/NĐ-CP về truy xuất nguồn gốc — hiệu lực từ 01/01/2027
               </h2>
@@ -489,8 +481,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
       <motion.section {...sectionReveal} className="bg-[#F4F8F5] py-16 lg:py-20 border-b border-[var(--hairline)]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-16">
           <div>
-            <span className="text-sm font-semibold text-[#1B873F]">Kế hoạch thí điểm</span>
-            <h2 className="font-editorial mt-2 text-3xl font-bold text-[#132A1C]">
+            <h2 className="font-editorial text-3xl font-bold text-[#132A1C]">
               Triển khai thế nào trong 6 tháng thí điểm?
             </h2>
             <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
@@ -509,8 +500,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
           </div>
 
           <div>
-            <span className="text-sm font-semibold text-[#1B873F]">Tình huống áp dụng</span>
-            <h2 className="font-editorial mt-2 text-3xl font-bold text-[#132A1C]">
+            <h2 className="font-editorial text-3xl font-bold text-[#132A1C]">
               Hiệu quả thực tế theo nhóm sản phẩm
             </h2>
             <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
@@ -548,8 +538,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
       <motion.section id="bang-gia" {...sectionReveal} className="bg-[#E9F3EC] py-16 border-b border-[var(--hairline)]">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
           <div className="rounded-xl border border-[#C6DFCD] bg-[#FAFDFB] p-8 sm:p-12 text-center shadow-soft">
-            <span className="text-sm font-semibold text-[#1B873F]">Bảng giá & Mô hình bền vững</span>
-            <h2 className="font-editorial mt-3 text-3xl font-bold text-[#132A1C] sm:text-4xl">
+            <h2 className="font-editorial text-3xl font-bold text-[#132A1C] sm:text-4xl">
               Nông dân dùng miễn phí — Tem QR chỉ từ 23₫/mã
             </h2>
             <p className="mx-auto mt-3 max-w-2xl text-[#2D4739] leading-relaxed">
@@ -610,7 +599,6 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
       <motion.section id="contact-form" {...sectionReveal} className="bg-[#E9F3EC] py-16 lg:py-20">
         <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
           <div className="lg:col-span-6 space-y-4">
-            <span className="text-sm font-semibold text-[#1B873F]">Liên hệ thí điểm</span>
             <h2 className="font-editorial text-3xl font-bold text-[#132A1C] sm:text-4xl">
               Minh bạch chất lượng từ vùng trồng đến doanh nghiệp thu mua
             </h2>
@@ -658,7 +646,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
                         value={formData.name}
                         onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                         placeholder="Nguyễn Văn A"
-                        className="w-full rounded-lg border border-[var(--hairline)] bg-[#FCFEFC] px-3.5 py-2.5 text-sm focus:border-[#1B873F] focus:bg-white focus:outline-none"
+                        className="w-full rounded-lg border border-[var(--hairline)] bg-[#FCFEFC] px-3.5 py-2.5 text-sm focus:border-[#1B873F] focus:bg-white focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                       />
                     </div>
                     <div>
@@ -668,7 +656,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
                         value={formData.company}
                         onChange={(e) => setFormData({ ...formData, company: e.target.value })}
                         placeholder="HTX Nông nghiệp Địa phương"
-                        className="w-full rounded-lg border border-[var(--hairline)] bg-[#FCFEFC] px-3.5 py-2.5 text-sm focus:border-[#1B873F] focus:bg-white focus:outline-none"
+                        className="w-full rounded-lg border border-[var(--hairline)] bg-[#FCFEFC] px-3.5 py-2.5 text-sm focus:border-[#1B873F] focus:bg-white focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -692,7 +680,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
                         value={formData.phone}
                         onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                         placeholder="09xx xxx xxx"
-                        className="w-full rounded-lg border border-[var(--hairline)] bg-[#FCFEFC] px-3.5 py-2.5 text-sm focus:border-[#1B873F] focus:bg-white focus:outline-none"
+                        className="w-full rounded-lg border border-[var(--hairline)] bg-[#FCFEFC] px-3.5 py-2.5 text-sm focus:border-[#1B873F] focus:bg-white focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                       />
                     </div>
                   </div>
@@ -704,7 +692,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       placeholder="lienhe@agrimentor.vn"
-                      className="w-full rounded-lg border border-[var(--hairline)] bg-[#FCFEFC] px-3.5 py-2.5 text-sm focus:border-[#1B873F] focus:bg-white focus:outline-none"
+                      className="w-full rounded-lg border border-[var(--hairline)] bg-[#FCFEFC] px-3.5 py-2.5 text-sm focus:border-[#1B873F] focus:bg-white focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                     />
                   </div>
 
@@ -715,7 +703,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
                       value={formData.note}
                       onChange={(e) => setFormData({ ...formData, note: e.target.value })}
                       placeholder="Loại cây trồng, số hộ tham gia hoặc tiêu chuẩn mong muốn..."
-                      className="w-full rounded-lg border border-[var(--hairline)] bg-[#FCFEFC] px-3.5 py-2.5 text-sm focus:border-[#1B873F] focus:bg-white focus:outline-none"
+                      className="w-full rounded-lg border border-[var(--hairline)] bg-[#FCFEFC] px-3.5 py-2.5 text-sm focus:border-[#1B873F] focus:bg-white focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                     />
                   </div>
 
@@ -727,9 +715,10 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
 
                   <button
                     type="submit"
-                    className="hover-lift w-full rounded-lg bg-[#1B873F] py-3 text-sm font-semibold text-white hover:bg-[#156B32]"
+                    disabled={formSubmitting}
+                    className="hover-lift w-full rounded-lg bg-[#1B873F] py-3 text-sm font-semibold text-white hover:bg-[#156B32] disabled:opacity-60"
                   >
-                    Đặt lịch tư vấn miễn phí
+                    {formSubmitting ? 'Đang gửi yêu cầu...' : 'Đặt lịch tư vấn miễn phí'}
                   </button>
                 </form>
               )}
@@ -796,7 +785,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
 
       {/* Cookie Consent */}
       {!cookieAccepted && (
-        <div className="fixed bottom-4 left-4 right-4 sm:right-auto z-50 sm:max-w-sm rounded-xl border border-[var(--hairline)] bg-white p-4 shadow-lg">
+        <div className="fixed bottom-4 left-4 right-20 sm:right-auto z-40 sm:max-w-sm rounded-xl border border-[var(--hairline)] bg-white p-4 shadow-lg">
           <p className="text-xs text-[#4A6355]">
             Trang web sử dụng cookie tối thiểu để lưu trạng thái nhật ký demo và phiên làm việc.
           </p>

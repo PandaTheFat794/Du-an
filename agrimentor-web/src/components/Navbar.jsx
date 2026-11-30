@@ -85,7 +85,8 @@ export default function Navbar({
         <button
           onClick={() => goTo('landing')}
           title="Về Trang chủ"
-          className="flex shrink-0 cursor-pointer items-center gap-2.5 text-left focus:outline-none"
+          aria-label="AgriMentor — Về Trang chủ"
+          className="flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg text-left"
         >
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#1B873F] text-white">
             <Sprout className="h-5 w-5" />
@@ -169,6 +170,7 @@ export default function Navbar({
                   onLogout();
                 }}
                 title="Đăng xuất"
+                aria-label="Đăng xuất"
                 className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-rose-50 hover:text-rose-700"
               >
                 <LogOut className="h-4 w-4" />

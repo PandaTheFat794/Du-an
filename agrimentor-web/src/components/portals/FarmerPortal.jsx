@@ -67,6 +67,7 @@ export default function FarmerPortal({
   onPublishBatch,
   onLogAiSafety,
   onAskAi,
+  onOpenChatbot,
   chatMessages = [],
   setChatMessages,
   cooperationOffers = [],
@@ -601,7 +602,11 @@ export default function FarmerPortal({
       </div>
 
       {/* Sub-navigation tabs */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+      <div
+        role="tablist"
+        aria-label="Các phân hệ Người canh tác"
+        className="flex gap-2 overflow-x-auto no-scrollbar pb-1 sm:grid sm:grid-cols-5 sm:gap-2.5 sm:overflow-visible sm:pb-0"
+      >
         {[
           { id: 'ai', label: '1. Hỏi AI & Lộ trình', icon: Bot },
           { id: 'logs', label: `2. Ghi Nhật ký (${logs.length})`, icon: BookOpen },
@@ -614,8 +619,11 @@ export default function FarmerPortal({
           return (
             <button
               key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => setSubTab(t.id)}
-              className={`relative flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-sm font-bold transition ${
+              className={`relative flex shrink-0 items-center justify-center gap-2 rounded-xl border px-3.5 py-3 text-sm font-bold transition sm:shrink ${
                 active
                   ? 'border-emerald-600 text-emerald-900 shadow-sm'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
@@ -784,6 +792,7 @@ export default function FarmerPortal({
                     type="button"
                     onClick={() => setChatMessages && setChatMessages([defaultGreeting])}
                     title="Làm mới hội thoại AI"
+                    aria-label="Làm mới hội thoại AI"
                     className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
                   >
                     <RotateCcw className="h-3.5 w-3.5" /> Mới
@@ -914,6 +923,7 @@ export default function FarmerPortal({
                   type="button"
                   onClick={() => chatFileRef.current?.click()}
                   title="Tải ảnh cây trồng"
+                  aria-label="Tải ảnh cây trồng"
                   className="rounded-xl border border-slate-200 p-2.5 text-slate-600 hover:bg-slate-50"
                 >
                   <ImagePlus className="h-4 w-4" />
@@ -922,6 +932,7 @@ export default function FarmerPortal({
                   type="button"
                   onClick={handleVoiceInput}
                   title="Nhập bằng giọng nói tiếng Việt"
+                  aria-label="Nhập bằng giọng nói tiếng Việt"
                   className={`rounded-xl border p-2.5 ${
                     isListening
                       ? 'border-rose-300 bg-rose-50 text-rose-600 animate-pulse'
@@ -939,7 +950,7 @@ export default function FarmerPortal({
                       ? 'Đang nghe giọng nói tiếng Việt...'
                       : 'Hỏi về phân bón, thuốc BVTV, cách ly PHI...'
                   }
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -1019,7 +1030,7 @@ export default function FarmerPortal({
                     setLogForm((prev) => ({ ...prev, material: e.target.value }))
                   }
                   placeholder="Vd: Chế phẩm Bt, NPK vi sinh, Giống F1..."
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                 />
               </div>
 
@@ -1055,7 +1066,7 @@ export default function FarmerPortal({
                     setLogForm((prev) => ({ ...prev, note: e.target.value }))
                   }
                   placeholder="Ghi chú khu vực luống, thời tiết..."
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                 />
               </div>
 
@@ -1175,10 +1186,11 @@ export default function FarmerPortal({
                       <button
                         type="button"
                         onClick={() => onDeleteLog(item.id)}
-                        className="text-slate-400 hover:text-rose-600"
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                         title="Xóa dòng nhật ký"
+                        aria-label="Xóa dòng nhật ký"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
                     <div className="text-sm font-semibold text-slate-900">

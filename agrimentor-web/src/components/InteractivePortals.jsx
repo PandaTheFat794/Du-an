@@ -50,6 +50,7 @@ export default function InteractivePortals({
   onVerifyAdminPasscode,
   onLogAiSafety,
   onAskAi,
+  onOpenChatbot,
   chatMessages,
   setChatMessages,
   batches,
@@ -187,6 +188,7 @@ export default function InteractivePortals({
             onPublishBatch={onPublishBatch}
             onLogAiSafety={onLogAiSafety}
             onAskAi={onAskAi}
+            onOpenChatbot={onOpenChatbot}
             chatMessages={chatMessages}
             setChatMessages={setChatMessages}
             cooperationOffers={cooperationOffers}

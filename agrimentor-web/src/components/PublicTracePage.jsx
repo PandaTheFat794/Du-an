@@ -24,7 +24,8 @@ export default function PublicTracePage({
 }) {
   const batch = batches.find((b) => b.code === batchCode) || null;
   const [pinInput, setPinInput] = useState('');
-  const [verifyState, setVerifyState] = useState('idle'); // idle | valid | suspicious | invalid
+  const [verifyState, setVerifyState] = useState('idle'); // idle | valid | suspicious | invalid | incomplete
+  const [verifying, setVerifying] = useState(false);
   const [searchCode, setSearchCode] = useState(batchCode || '');
   const [isScratched, setIsScratched] = useState(false);
 
@@ -77,25 +78,36 @@ export default function PublicTracePage({
 
   const handleVerify = async (e) => {
     e.preventDefault();
-    const res = await onVerifyScan(batch.code, pinInput.trim());
-    if (res) {
-      if (!res.valid) {
+    if (verifying) return;
+    const cleanedPin = pinInput.replace(/\s+/g, '').trim();
+    if (!/^\d{6}$/.test(cleanedPin)) {
+      setVerifyState('incomplete');
+      return;
+    }
+    setVerifying(true);
+    try {
+      const res = await onVerifyScan(batch.code, cleanedPin);
+      if (res) {
+        if (!res.valid) {
+          setVerifyState('invalid');
+        } else if (res.suspicious) {
+          setVerifyState('suspicious');
+        } else {
+          setVerifyState('valid');
+        }
+        return;
+      }
+      const isMatch = cleanedPin === batch.secretPin;
+      const nextScanCount = (batch.scanCount || 0) + 1;
+      if (!isMatch) {
         setVerifyState('invalid');
-      } else if (res.suspicious) {
+      } else if (nextScanCount > 5) {
         setVerifyState('suspicious');
       } else {
         setVerifyState('valid');
       }
-      return;
-    }
-    const isMatch = pinInput.trim() === batch.secretPin;
-    const nextScanCount = (batch.scanCount || 0) + 1;
-    if (!isMatch) {
-      setVerifyState('invalid');
-    } else if (nextScanCount > 5) {
-      setVerifyState('suspicious');
-    } else {
-      setVerifyState('valid');
+    } finally {
+      setVerifying(false);
     }
   };
 
@@ -137,7 +149,7 @@ export default function PublicTracePage({
                 value={searchCode}
                 onChange={(e) => setSearchCode(e.target.value)}
                 placeholder="Nhập mã lô in trên tem QR (vd: AM-TOM-2026-089)..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pl-9 pr-3 text-xs font-mono text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pl-9 pr-3 text-xs font-mono text-slate-800 focus:border-[#1B873F] focus:bg-white focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
               />
             </div>
             <button
@@ -267,19 +279,32 @@ export default function PublicTracePage({
           <form onSubmit={handleVerify} className="flex flex-col gap-2 sm:flex-row">
             <input
               type="text"
+              inputMode="numeric"
               maxLength={6}
               value={pinInput}
-              onChange={(e) => setPinInput(e.target.value)}
+              onChange={(e) => {
+                setPinInput(e.target.value.replace(/[^\d]/g, '').slice(0, 6));
+                if (verifyState === 'incomplete') setVerifyState('idle');
+              }}
+              aria-label="Mã ẩn 6 chữ số trên tem chống giả"
               placeholder="Nhập 6 chữ số sau khi cào lớp phủ trên tem"
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-mono tracking-widest focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-mono tracking-widest focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
             />
             <button
               type="submit"
-              className="shrink-0 rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-800"
+              disabled={verifying}
+              className="shrink-0 rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-60"
             >
-              Xác thực nguồn gốc
+              {verifying ? 'Đang xác thực...' : 'Xác thực nguồn gốc'}
             </button>
           </form>
+
+          {verifyState === 'incomplete' && (
+            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+              <span>Vui lòng nhập đủ <strong>6 chữ số</strong> in dưới lớp phủ bạc trên tem trước khi xác thực.</span>
+            </div>
+          )}
 
           {verifyState === 'valid' && (
             <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">

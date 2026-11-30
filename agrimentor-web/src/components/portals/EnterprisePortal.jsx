@@ -217,20 +217,24 @@ export default function EnterprisePortal({
         </div>
         <div className="rounded-2xl border border-black/5 bg-white p-4 shadow-soft">
           <div className="text-xs text-slate-500">Đề nghị hợp tác đang mở</div>
-          <div className="mt-1 text-2xl font-extrabold text-slate-900">
+          <div className="mt-1 text-2xl font-extrabold tabular-nums text-slate-900">
             {activeOffers.length} <span className="text-xs font-semibold text-slate-500">lô vùng</span>
           </div>
         </div>
         <div className="rounded-2xl border border-black/5 bg-white p-4 shadow-soft">
           <div className="text-xs text-slate-500">Tỷ lệ Nông dân chấp nhận</div>
-          <div className="mt-1 text-2xl font-extrabold text-teal-700">
+          <div className="mt-1 text-2xl font-extrabold tabular-nums text-teal-700">
             {acceptRate}% <span className="text-xs font-semibold text-slate-500">({acceptedOffersCount} chốt)</span>
           </div>
         </div>
       </div>
 
       {/* Sub-navigation Tabs */}
-      <div className="flex flex-wrap gap-2 rounded-2xl border border-black/5 bg-white p-2 shadow-soft">
+      <div
+        role="tablist"
+        aria-label="Các phân hệ Doanh nghiệp"
+        className="flex flex-nowrap gap-2 overflow-x-auto no-scrollbar rounded-2xl border border-black/5 bg-white p-2 shadow-soft sm:flex-wrap sm:overflow-visible"
+      >
         {[
           {
             id: 'recommendations',
@@ -256,8 +260,10 @@ export default function EnterprisePortal({
             <button
               key={tab.id}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
+              className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
                 active
                   ? 'bg-[#1B873F] text-white shadow-sm'
                   : 'text-slate-600 hover:bg-slate-50'
@@ -328,7 +334,7 @@ export default function EnterprisePortal({
                 setOfferDraft((p) => ({ ...p, proposedPrice: e.target.value }))
               }
               placeholder="Giá thu mua đề nghị (vd: 25.000đ/kg)"
-              className="rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-500 focus:outline-none"
+              className="rounded-xl border border-slate-200 px-3 py-2 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
             />
             <input
               type="text"
@@ -337,7 +343,7 @@ export default function EnterprisePortal({
                 setOfferDraft((p) => ({ ...p, proposedVolume: e.target.value }))
               }
               placeholder="Sản lượng dự kiến chốt (vd: 2 tấn/tuần)"
-              className="rounded-xl border border-slate-200 px-3 py-2 focus:border-emerald-500 focus:outline-none"
+              className="rounded-xl border border-slate-200 px-3 py-2 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
             />
           </div>
           <textarea
@@ -347,7 +353,7 @@ export default function EnterprisePortal({
               setOfferDraft((p) => ({ ...p, message: e.target.value }))
             }
             placeholder="Điều kiện giao nhận, thanh toán hoặc yêu cầu kỹ thuật..."
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-emerald-500 focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
           />
           <div className="flex justify-end">
             <button
@@ -530,7 +536,7 @@ export default function EnterprisePortal({
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Tìm tên HTX, địa bàn..."
-                className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-2 text-xs focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-2 text-xs focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
               />
             </div>
             <select
@@ -978,6 +984,7 @@ export default function EnterprisePortal({
                             })
                           }
                           title="Bật/tắt nhờ Chuyên gia gợi ý vùng trồng"
+                          aria-label="Bật/tắt nhờ Chuyên gia gợi ý vùng trồng"
                           className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-2 text-[11px] font-bold ${
                             d.needsExpertMatch
                               ? 'border-teal-200 bg-teal-50 text-teal-800'

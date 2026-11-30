@@ -295,7 +295,7 @@ export default function AuthView({
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
                     placeholder="vd: nongdan@agrimentor.vn hoặc 09xx..."
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                   />
                 </div>
                 <div>
@@ -308,7 +308,7 @@ export default function AuthView({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Nhập mật khẩu (tối thiểu 6 ký tự)"
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                   />
                 </div>
                 <button
@@ -414,7 +414,7 @@ export default function AuthView({
                           value={fullName}
                           onChange={(e) => setFullName(e.target.value)}
                           placeholder="Vd: Nguyễn Văn An"
-                          className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                          className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                         />
                       </div>
                       <div>
@@ -426,7 +426,7 @@ export default function AuthView({
                           value={identifier}
                           onChange={(e) => setIdentifier(e.target.value)}
                           placeholder="vd: an@htx.vn hoặc 0912345678"
-                          className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+                          className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                         />
                       </div>
                     </div>

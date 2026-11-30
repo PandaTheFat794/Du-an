@@ -325,6 +325,7 @@ export async function askAgriMentorAi({
   phiStatus = null,
   imageDataUrl = null,
   history = [],
+  isAuthenticated = true,
 }) {
   const cleanQuestion = String(question || '').trim() || 'Nhờ kiểm tra triệu chứng cây trồng qua ảnh đính kèm.';
   const lower = cleanQuestion.toLowerCase();
@@ -356,6 +357,32 @@ export async function askAgriMentorAi({
   }
 
   const docs = retrieveRelevantDocs(cleanQuestion, cropId, 3, targetStandard);
+
+  // Guest basic mode: general guidance only, encourage login for deep personalized & image diagnosis
+  if (!isAuthenticated) {
+    if (imageDataUrl) {
+      return {
+        answer:
+          'Tính năng phân tích ảnh lá cây và chẩn đoán sâu bệnh chuyên sâu chỉ dành cho tài khoản đã đăng nhập. Bạn vui lòng đăng nhập (Nông dân / Doanh nghiệp / Chuyên gia) để gửi ảnh và nhận phác đồ theo vườn nhé.',
+        source: 'AgriMentor · Chế độ Cơ bản (Khách)',
+        riskLevel: 'Thấp',
+        isRisky: false,
+        mode: 'basic-guest',
+      };
+    }
+
+    const topDoc = docs[0] || KNOWLEDGE_BASE[0];
+    return {
+      answer: sanitizeExpertText(
+        `${topDoc.content}\n\nLưu ý: Bạn đang dùng trợ lý ở chế độ Cơ bản. Hãy đăng nhập để mở khóa tư vấn chuyên sâu theo tuổi cây, kiểm tra ngày cách ly PHI từ nhật ký thật, phân tích ảnh sâu bệnh và kết nối Chuyên gia thật.`
+      ),
+      source: `${topDoc.source} · Chế độ Cơ bản`,
+      riskLevel: 'Thấp',
+      isRisky: false,
+      mode: 'basic-guest',
+    };
+  }
+
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
 
   if (apiKey) {

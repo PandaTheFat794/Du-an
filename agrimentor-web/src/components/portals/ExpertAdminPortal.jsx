@@ -153,7 +153,19 @@ export default function ExpertAdminPortal({
                     )}
                   </div>
                 ) : (
-                  <div className="flex gap-2 pt-1">
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const text = (replyDrafts[t.id] || '').trim();
+                      if (!text) return;
+                      const expertLabel = currentUser?.fullName
+                        ? `${currentUser.fullName}${currentUser.specialty ? ` (${currentUser.specialty})` : ''}: `
+                        : '';
+                      onReplyTicket(t.id, `${expertLabel}${text}`);
+                      setReplyDrafts((prev) => ({ ...prev, [t.id]: '' }));
+                    }}
+                    className="flex gap-2 pt-1"
+                  >
                     <input
                       type="text"
                       value={replyDrafts[t.id] || ''}
@@ -164,24 +176,16 @@ export default function ExpertAdminPortal({
                         }))
                       }
                       placeholder="Nhập hướng dẫn chuyên môn để phản hồi nông dân..."
-                      className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
+                      aria-label={`Phản hồi câu hỏi ${t.id}`}
+                      className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                     />
                     <button
-                      type="button"
-                      onClick={() => {
-                        const text = (replyDrafts[t.id] || '').trim();
-                        if (!text) return;
-                        const expertLabel = currentUser?.fullName
-                          ? `${currentUser.fullName}${currentUser.specialty ? ` (${currentUser.specialty})` : ''}: `
-                          : '';
-                        onReplyTicket(t.id, `${expertLabel}${text}`);
-                        setReplyDrafts((prev) => ({ ...prev, [t.id]: '' }));
-                      }}
+                      type="submit"
                       className="shrink-0 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800"
                     >
                       Gửi trả lời
                     </button>
-                  </div>
+                  </form>
                 )}
               </div>
             ))}

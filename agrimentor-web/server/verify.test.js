@@ -496,3 +496,83 @@ test('7. Expert-Enterprise bridge, demand management, offer cancellation, and En
   const updatedRec = boot.data.expertRecommendations.find((r) => r.id === recId);
   assert.equal(updatedRec?.status, 'Doanh nghiệp đã gửi đề nghị');
 });
+
+test('8. Multi-farmer isolation: separate plots, terrain/budget/plantingDate & logs per user_id', async () => {
+  const regRes = await reqJson('/api/auth/register', {
+    method: 'POST',
+    body: {
+      role: 'farmer',
+      fullName: 'Hộ Nông Dân Mới Test',
+      identifier: 'homoi@agrimentor.vn',
+      password: 'password123',
+      organization: 'HTX Cao Nguyên',
+      region: 'Tây Nguyên (Cao nguyên)',
+    },
+  });
+  assert.equal(regRes.status, 201);
+  const newToken = regRes.data.token;
+  assert.ok(newToken);
+
+  // New farmer starts with empty logs & checkedIds and has terrain & capitalBudget
+  const newBoot1 = await reqJson('/api/bootstrap', { token: newToken });
+  assert.equal(newBoot1.status, 200);
+  assert.equal(newBoot1.data.logs.length, 0);
+  assert.equal(newBoot1.data.checkedIds.length, 0);
+  assert.ok(newBoot1.data.farmProfile.terrain);
+  assert.ok(newBoot1.data.farmProfile.capitalBudget);
+
+  // Update new farmer's profile & add a log
+  const updateRes = await reqJson('/api/farm/profile', {
+    method: 'PUT',
+    token: newToken,
+    body: {
+      farmProfile: {
+        ...newBoot1.data.farmProfile,
+        cropId: 'leafy',
+        terrain: 'Đất đỏ bazan cao nguyên',
+        capitalBudget: '50 – 150 triệu đ/vụ',
+        plantingDate: '2026-11-20',
+      },
+      checkedIds: ['c1'],
+    },
+  });
+  assert.equal(updateRes.status, 200);
+
+  const addLogRes = await reqJson('/api/logs', {
+    method: 'POST',
+    token: newToken,
+    body: {
+      date: '2026-11-30',
+      type: 'irrigation',
+      material: 'Tưới nước sạch hộ mới',
+      phiDays: 0,
+      note: 'Ghi riêng cho hộ mới',
+    },
+  });
+  assert.equal(addLogRes.status, 201);
+
+  const newBoot2 = await reqJson('/api/bootstrap', { token: newToken });
+  assert.equal(newBoot2.data.farmProfile.cropId, 'leafy');
+  assert.equal(newBoot2.data.farmProfile.terrain, 'Đất đỏ bazan cao nguyên');
+  assert.equal(newBoot2.data.farmProfile.capitalBudget, '50 – 150 triệu đ/vụ');
+  assert.equal(newBoot2.data.farmProfile.plantingDate, '2026-11-20');
+  assert.equal(newBoot2.data.logs.length, 1);
+
+  // Demo farmer (ACC-FARM-01) must remain untouched
+  const demoToken = await loginAs('nongdan@agrimentor.vn');
+  const demoBoot = await reqJson('/api/bootstrap', { token: demoToken });
+  assert.equal(demoBoot.data.farmProfile.cropId, 'tomato');
+  assert.equal(
+    demoBoot.data.logs.some((l) => l.material === 'Tưới nước sạch hộ mới'),
+    false
+  );
+
+  // Guest AI chat without token returns basic-guest mode
+  const guestAi = await reqJson('/api/ai/chat', {
+    method: 'POST',
+    body: { question: 'VietGAP là gì?' },
+  });
+  assert.equal(guestAi.status, 200);
+  assert.equal(guestAi.data.mode, 'basic-guest');
+  assert.equal(guestAi.data.accessTier, 'basic');
+});

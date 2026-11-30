@@ -173,6 +173,7 @@ export default function InteractivePortals({
         {activePortal === 'farmer' && (
           <FarmerPortal
             currentUser={currentUser}
+            apiOnline={apiOnline}
             farmProfile={farmProfile}
             setFarmProfile={setFarmProfile}
             logs={logs}

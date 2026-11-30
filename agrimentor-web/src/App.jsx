@@ -308,8 +308,13 @@ export default function App() {
           body: { identifier, password },
         });
         setAuthToken(res.token);
+        try {
+          const snapshot = await apiRequest('/api/bootstrap', { token: res.token });
+          applyBootstrapPayload(snapshot);
+        } catch {
+          syncFarmerProfileFromUser(res.user);
+        }
         setCurrentUser(res.user);
-        syncFarmerProfileFromUser(res.user);
         setActiveView(res.user.role);
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return { ok: true, user: res.user };
@@ -335,8 +340,13 @@ export default function App() {
           body: payload,
         });
         setAuthToken(res.token);
+        try {
+          const snapshot = await apiRequest('/api/bootstrap', { token: res.token });
+          applyBootstrapPayload(snapshot);
+        } catch {
+          syncFarmerProfileFromUser(res.user);
+        }
         setCurrentUser(res.user);
-        syncFarmerProfileFromUser(res.user);
         setActiveView(res.user.role);
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return { ok: true, user: res.user };

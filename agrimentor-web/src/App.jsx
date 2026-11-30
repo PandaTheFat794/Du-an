@@ -55,13 +55,7 @@ export default function App() {
   const [readNotificationIds, setReadNotificationIds] = useState(() =>
     loadState('readNotificationIds', [])
   );
-  const [showDailyPopup, setShowDailyPopup] = useState(() => {
-    try {
-      return window.sessionStorage.getItem('agrimentor_daily_popup_seen') !== '1';
-    } catch {
-      return true;
-    }
-  });
+  const [showDailyPopup, setShowDailyPopup] = useState(false);
 
   const [apiOnline, setApiOnline] = useState(false);
   const [adminPasscode, setAdminPasscode] = useState('');
@@ -204,6 +198,20 @@ export default function App() {
   useEffect(() => saveState('level2Requests', level2Requests), [level2Requests]);
   useEffect(() => saveState('aiSafetyLogs', aiSafetyLogs), [aiSafetyLogs]);
   useEffect(() => saveState('readNotificationIds', readNotificationIds), [readNotificationIds]);
+
+  useEffect(() => {
+    if (!currentUser?.id) {
+      setShowDailyPopup(false);
+      setIsNotificationOpen(false);
+      return;
+    }
+    try {
+      const seenKey = `agrimentor_daily_popup_seen_${currentUser.id}`;
+      setShowDailyPopup(window.sessionStorage.getItem(seenKey) !== '1');
+    } catch {
+      setShowDailyPopup(true);
+    }
+  }, [currentUser?.id]);
 
   // Listen to hash changes (#/trace/:batchCode)
   useEffect(() => {
@@ -1062,8 +1070,9 @@ export default function App() {
 
   const closeDailyPopup = () => {
     setShowDailyPopup(false);
+    if (!currentUser?.id) return;
     try {
-      window.sessionStorage.setItem('agrimentor_daily_popup_seen', '1');
+      window.sessionStorage.setItem(`agrimentor_daily_popup_seen_${currentUser.id}`, '1');
     } catch {
       // Bỏ qua nếu sessionStorage bị chặn
     }
@@ -1079,10 +1088,39 @@ export default function App() {
     }
   };
 
-  const dailyNotificationSummary = buildDailyNotifications({ farmProfile, logs });
-  const unreadNotificationCount = dailyNotificationSummary.items.filter(
-    (item) => item.unreadDefault && !readNotificationIds.includes(item.id)
-  ).length;
+  const handleNavigateFromNotification = (targetTab) => {
+    if (!currentUser) return;
+    if (currentUser.role === 'farmer') {
+      handleNavigateFarmerTab(targetTab);
+      return;
+    }
+    if (currentUser.role === 'enterprise') {
+      navigateToView('enterprise');
+      return;
+    }
+    navigateToView('expert');
+  };
+
+  const dailyNotificationSummary = buildDailyNotifications({
+    currentUser,
+    farmProfile,
+    logs,
+    cooperationOffers,
+    expertRecommendations,
+    farmListings,
+    level2Requests,
+    tickets,
+    appointments,
+    aiSafetyLogs,
+    demands,
+  });
+  const unreadNotificationCount = currentUser
+    ? dailyNotificationSummary.items.filter(
+        (item) =>
+          item.unreadDefault &&
+          !readNotificationIds.includes(`${currentUser.id}:${item.id}`)
+      ).length
+    : 0;
 
   const viewKey = activeView === 'trace' ? `trace-${traceBatchCode}` : activeView;
 
@@ -1206,29 +1244,52 @@ export default function App() {
           chatMessages={chatMessages}
           setChatMessages={setChatMessages}
         />
-        <DailyDiaryPopup
-          isOpen={showDailyPopup}
-          onClose={closeDailyPopup}
-          farmProfile={farmProfile}
-          logs={logs}
-          onGoToDiary={() => handleNavigateFarmerTab('logs')}
-          onGoToRoadmap={() => handleNavigateFarmerTab('ai')}
-          onOpenSlideFeed={() => setIsNotificationOpen(true)}
-        />
-        <NotificationSlideDrawer
-          isOpen={isNotificationOpen}
-          onClose={() => setIsNotificationOpen(false)}
-          farmProfile={farmProfile}
-          logs={logs}
-          readIds={readNotificationIds}
-          onMarkRead={(id) =>
-            setReadNotificationIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
-          }
-          onMarkAllRead={(ids) =>
-            setReadNotificationIds((prev) => Array.from(new Set([...prev, ...ids])))
-          }
-          onNavigateTarget={(targetTab) => handleNavigateFarmerTab(targetTab)}
-        />
+        {currentUser && (
+          <>
+            <DailyDiaryPopup
+              isOpen={showDailyPopup}
+              onClose={closeDailyPopup}
+              currentUser={currentUser}
+              farmProfile={farmProfile}
+              logs={logs}
+              cooperationOffers={cooperationOffers}
+              expertRecommendations={expertRecommendations}
+              farmListings={farmListings}
+              level2Requests={level2Requests}
+              tickets={tickets}
+              appointments={appointments}
+              aiSafetyLogs={aiSafetyLogs}
+              demands={demands}
+              onGoToDiary={() => handleNavigateFarmerTab('logs')}
+              onGoToRoadmap={() => handleNavigateFarmerTab('ai')}
+              onGoToPortal={(role) => navigateToView(role)}
+              onOpenSlideFeed={() => setIsNotificationOpen(true)}
+            />
+            <NotificationSlideDrawer
+              isOpen={isNotificationOpen}
+              onClose={() => setIsNotificationOpen(false)}
+              currentUser={currentUser}
+              farmProfile={farmProfile}
+              logs={logs}
+              cooperationOffers={cooperationOffers}
+              expertRecommendations={expertRecommendations}
+              farmListings={farmListings}
+              level2Requests={level2Requests}
+              tickets={tickets}
+              appointments={appointments}
+              aiSafetyLogs={aiSafetyLogs}
+              demands={demands}
+              readIds={readNotificationIds}
+              onMarkRead={(id) =>
+                setReadNotificationIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
+              }
+              onMarkAllRead={(ids) =>
+                setReadNotificationIds((prev) => Array.from(new Set([...prev, ...ids])))
+              }
+              onNavigateTarget={handleNavigateFromNotification}
+            />
+          </>
+        )}
       </div>
     </MotionConfig>
   );

@@ -57,6 +57,7 @@ import {
 } from '../../utils/demoStore';
 
 export default function FarmerPortal({
+  apiOnline = true,
   farmProfile,
   setFarmProfile,
   logs,
@@ -102,6 +103,7 @@ export default function FarmerPortal({
   const [isListening, setIsListening] = useState(false);
   const [speechNotice, setSpeechNotice] = useState('');
   const [escalateNotice, setEscalateNotice] = useState('');
+  const [quickLogNotice, setQuickLogNotice] = useState('');
   const chatFileRef = useRef(null);
   const chatEndRef = useRef(null);
 
@@ -268,6 +270,10 @@ export default function FarmerPortal({
           cropName: selectedCrop.name,
           cropAgeDays,
           targetStandard: farmProfile.targetStandard,
+          region: farmProfile.region,
+          terrain: farmProfile.terrain,
+          capitalBudget: farmProfile.capitalBudget,
+          areaHa: farmProfile.areaHa,
           phiStatus,
           imageDataUrl: attachedImg,
           history: messages.slice(-6).map((m) => ({ role: m.role, text: m.text })),
@@ -545,8 +551,39 @@ export default function FarmerPortal({
     (o) => o.status === 'Chờ nông dân phản hồi'
   ).length;
 
+  const handleQuickLog = (preset) => {
+    const now = new Date();
+    const today = getOffsetIsoDate(0);
+    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(
+      now.getMinutes()
+    ).padStart(2, '0')}`;
+    onAddLog({
+      date: today,
+      type: preset.type,
+      material: preset.material,
+      phiDays: preset.phiDays || 0,
+      note: preset.note,
+      imageDataUrl: null,
+      createdAt: `${today} ${timeStr}`,
+      warning: null,
+    });
+    setQuickLogNotice(`Đã ghi nhanh: ${preset.label} (${formatViDate(today)}).`);
+    setTimeout(() => setQuickLogNotice(''), 3500);
+  };
+
   return (
     <div className="space-y-5">
+      {!apiOnline && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900"
+        >
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+            Đang ở chế độ ngoại tuyến (mất kết nối máy chủ) — nhật ký và hồ sơ vườn đang được lưu tạm trên máy.
+          </span>
+        </div>
+      )}
       {/* Guided 4-step farmer journey bar */}
       <div className="rounded-xl border border-[var(--hairline)] bg-[#EFF7F0]/75 p-3.5">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -937,6 +974,26 @@ export default function FarmerPortal({
                       className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                     />
                   </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="flex items-center gap-1 text-xs font-semibold text-[#4A6355] mb-1">
+                      <Calendar className="h-3.5 w-3.5 text-[#1B873F]" />
+                      Ngày xuống giống thực tế (tự động tính tuổi cây & giai đoạn)
+                    </label>
+                    <input
+                      type="date"
+                      max={getOffsetIsoDate(0)}
+                      value={farmProfile.plantingDate || getOffsetIsoDate(42)}
+                      onChange={(e) => {
+                        if (!e.target.value) return;
+                        setFarmProfile((prev) => ({
+                          ...prev,
+                          plantingDate: e.target.value,
+                        }));
+                      }}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
+                    />
+                  </div>
                 </div>
 
                 {/* Terrain & Capital technical recommendation */}
@@ -1177,7 +1234,66 @@ export default function FarmerPortal({
       {/* TAB 2: M3 FARMING LOGS */}
       {subTab === 'logs' && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-5">
+          <div className="lg:col-span-5 space-y-4">
+            {/* One-tap quick diary logging for farmers in the field */}
+            <div className="rounded-2xl border border-emerald-200 bg-[#EFF7F0]/75 p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold uppercase tracking-wide text-[#1B873F]">
+                  Ghi nhanh 1 chạm ngoài ruộng (Hôm nay)
+                </span>
+                <span className="text-[11px] font-semibold text-slate-500">
+                  {formatViDate(getOffsetIsoDate(0))}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  {
+                    label: 'Tưới nước sạch',
+                    type: 'irrigation',
+                    material: 'Tưới nước sạch sáng sớm (theo QCVN 08-MT)',
+                    phiDays: 0,
+                    note: 'Tưới giữ ẩm gốc sáng sớm, kiểm tra rãnh thoát nước.',
+                  },
+                  {
+                    label: 'Bón hữu cơ vi sinh',
+                    type: 'fertilizer',
+                    material: 'Phân hữu cơ vi sinh Trichoderma',
+                    phiDays: 0,
+                    note: 'Bón thúc bổ sung vi sinh vật có lợi quanh vùng rễ.',
+                  },
+                  {
+                    label: 'Phun sinh học Bt (PHI 7d)',
+                    type: 'pesticide',
+                    material: 'Chế phẩm sinh học Bt (Bacillus thuringiensis)',
+                    phiDays: 7,
+                    note: 'Phun phòng sâu ăn lá lúc chiều mát, cách ly 7 ngày.',
+                  },
+                  {
+                    label: 'Treo bẫy dính vàng',
+                    type: 'care',
+                    material: 'Treo bẫy dính vàng IPM trừ bọ phấn',
+                    phiDays: 0,
+                    note: 'Bổ sung bẫy dính vàng mật độ 15–20 tấm/sào.',
+                  },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => handleQuickLog(preset)}
+                    className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-left text-xs font-bold text-[#132A1C] hover:border-[#1B873F] hover:bg-emerald-50 transition"
+                  >
+                    + {preset.label}
+                  </button>
+                ))}
+              </div>
+              {quickLogNotice && (
+                <div className="flex items-center gap-1.5 rounded-lg bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-900">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  <span>{quickLogNotice}</span>
+                </div>
+              )}
+            </div>
+
             <form
               onSubmit={handleSubmitLog}
               className="rounded-2xl border border-black/5 bg-white p-5 shadow-soft space-y-3.5"

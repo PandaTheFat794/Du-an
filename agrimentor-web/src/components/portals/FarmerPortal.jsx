@@ -118,6 +118,9 @@ export default function FarmerPortal({
   const [quickLogNotice, setQuickLogNotice] = useState('');
   const [profileSaveNotice, setProfileSaveNotice] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
+  const [criteriaEvidence, setCriteriaEvidence] = useState({});
+  const [activeEvidenceId, setActiveEvidenceId] = useState(null);
+  const evidenceFileRef = useRef(null);
 
   const normalizedFarmName = String(farmProfile.farmName || '').trim().toLowerCase();
   const isDuplicateProfileName =
@@ -561,10 +564,30 @@ export default function FarmerPortal({
     });
   };
 
+  const isAutoCriterion = (c) => {
+    const lower = String(c.label || '').toLowerCase();
+    return lower.includes('phi') || lower.includes('cách ly') || lower.includes('nhật ký');
+  };
+
   const toggleCriterion = (id) => {
+    const crit = COMPLIANCE_CRITERIA.find((c) => c.id === id);
+    if (crit && isAutoCriterion(crit)) return;
     setCheckedIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
+  };
+
+  const handleEvidencePick = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !activeEvidenceId) return;
+    try {
+      const compressed = await compressImageFile(file);
+      setCriteriaEvidence((prev) => ({ ...prev, [activeEvidenceId]: compressed }));
+    } catch {
+      // Bỏ qua nếu ảnh lỗi
+    }
+    setActiveEvidenceId(null);
+    e.target.value = '';
   };
 
   const handleGenerateQrBatch = async () => {
@@ -2199,31 +2222,92 @@ export default function FarmerPortal({
                 </span>
               </div>
 
-              <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+              <input
+                ref={evidenceFileRef}
+                type="file"
+                accept="image/*"
+                onChange={handleEvidencePick}
+                className="hidden"
+              />
+              <div className="space-y-2.5 max-h-[540px] overflow-y-auto pr-1">
                 {COMPLIANCE_CRITERIA.map((c) => {
-                  const checked = checkedIds.includes(c.id);
+                  const autoLocked = isAutoCriterion(c);
+                  const autoChecked =
+                    autoLocked &&
+                    (String(c.label || '').toLowerCase().includes('nhật ký')
+                      ? logs.length > 0
+                      : phiStatus.phiValid);
+                  const checked = autoLocked ? autoChecked : checkedIds.includes(c.id);
+                  const evidenceImg = criteriaEvidence[c.id];
                   return (
-                    <label
+                    <div
                       key={c.id}
-                      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${
+                      className={`rounded-xl border p-3 text-sm space-y-2 ${
                         checked
                           ? 'border-emerald-200 bg-emerald-50/40'
                           : 'border-rose-200 bg-rose-50/40'
                       }`}
                     >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleCriterion(c.id)}
-                        className="mt-1 h-4 w-4 accent-emerald-600"
-                      />
-                      <div>
-                        <span className="font-medium text-slate-800">{c.label}</span>
-                        <span className="ml-1.5 text-xs font-bold text-slate-500">
-                          ({c.weight}% {c.mandatory ? '· Điểm liệt' : ''})
-                        </span>
+                      <label className={`flex items-start gap-3 ${autoLocked ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={autoLocked}
+                          onChange={() => toggleCriterion(c.id)}
+                          className="mt-1 h-4 w-4 accent-emerald-600 disabled:opacity-70"
+                        />
+                        <div className="flex-1">
+                          <span className="font-medium text-slate-800">{c.label}</span>
+                          <span className="ml-1.5 text-xs font-bold text-slate-500">
+                            ({c.weight}% {c.mandatory ? '· Điểm liệt' : ''})
+                          </span>
+                          {autoLocked && (
+                            <span className="ml-2 inline-block rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold text-sky-800">
+                              Tự động từ M3
+                            </span>
+                          )}
+                        </div>
+                      </label>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pl-7">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveEvidenceId(c.id);
+                            evidenceFileRef.current?.click();
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#1B873F] hover:text-[#1B873F]"
+                        >
+                          <ImagePlus className="h-3.5 w-3.5" />
+                          {evidenceImg ? 'Đổi ảnh minh chứng' : 'Thêm ảnh minh chứng'}
+                        </button>
+                        {evidenceImg ? (
+                          <div className="flex items-center gap-2">
+                            <img
+                              src={evidenceImg}
+                              alt={`Minh chứng ${c.id}`}
+                              className="h-9 w-14 rounded border border-emerald-200 object-cover"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCriteriaEvidence((prev) => {
+                                  const next = { ...prev };
+                                  delete next[c.id];
+                                  return next;
+                                })
+                              }
+                              className="text-[11px] font-semibold text-rose-600 hover:underline"
+                            >
+                              Xóa ảnh
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">
+                            Chưa có ảnh minh chứng
+                          </span>
+                        )}
                       </div>
-                    </label>
+                    </div>
                   );
                 })}
               </div>

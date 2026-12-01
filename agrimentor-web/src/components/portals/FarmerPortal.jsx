@@ -38,6 +38,7 @@ import {
   EXPERT_CATEGORIES,
   INSPECTION_PARTNERS,
   STANDARD_GUIDES,
+  TARGET_STANDARD_OPTIONS,
   FARM_REGION_OPTIONS,
   FARM_TERRAIN_OPTIONS,
   FARM_CAPITAL_OPTIONS,
@@ -169,7 +170,7 @@ export default function FarmerPortal({
   };
   const standardGuide =
     STANDARD_GUIDES[farmProfile.targetStandard] ||
-    STANDARD_GUIDES['VietGAP (TCVN 11892-1:2017)'];
+    STANDARD_GUIDES['VietGAP (TCVN 11892-1:2026)'];
   const [batchError, setBatchError] = useState('');
 
   // M3 Log Form state
@@ -902,7 +903,8 @@ export default function FarmerPortal({
                         setFarmProfile((prev) => ({
                           ...prev,
                           cropId: e.target.value,
-                          targetStandard: nextCrop?.standards[0] || prev.targetStandard,
+                          exportStandard: nextCrop?.exportStandards?.[0] || prev.exportStandard,
+                          targetStandard: prev.targetStandard || TARGET_STANDARD_OPTIONS[0],
                         }));
                       }}
                       className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-emerald-900 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
@@ -914,16 +916,41 @@ export default function FarmerPortal({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[#4A6355] mb-1">
+                      Tiêu chuẩn thương mại & Xuất khẩu
+                    </label>
+                    <select
+                      value={
+                        selectedCrop.exportStandards?.includes(farmProfile.exportStandard)
+                          ? farmProfile.exportStandard
+                          : selectedCrop.exportStandards?.[0] || ''
+                      }
+                      onChange={(e) =>
+                        setFarmProfile((prev) => ({ ...prev, exportStandard: e.target.value }))
+                      }
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
+                    >
+                      {(selectedCrop.exportStandards || []).map((std) => (
+                        <option key={std} value={std}>{std}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold text-[#4A6355] mb-1">
                       Tiêu chuẩn canh tác mục tiêu
                     </label>
                     <select
-                      value={farmProfile.targetStandard}
+                      value={
+                        TARGET_STANDARD_OPTIONS.includes(farmProfile.targetStandard)
+                          ? farmProfile.targetStandard
+                          : TARGET_STANDARD_OPTIONS[0]
+                      }
                       onChange={(e) =>
                         setFarmProfile((prev) => ({ ...prev, targetStandard: e.target.value }))
                       }
                       className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                     >
-                      {selectedCrop.standards.map((std) => (
+                      {TARGET_STANDARD_OPTIONS.map((std) => (
                         <option key={std} value={std}>{std}</option>
                       ))}
                     </select>
@@ -1032,6 +1059,30 @@ export default function FarmerPortal({
                   <p>
                     <strong>Mức vốn ({selectedCapitalObj.value}):</strong> {selectedCapitalObj.advice}
                   </p>
+                </div>
+
+                {/* Crop-specific Export & Technical Standards */}
+                <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 text-xs space-y-2">
+                  <div>
+                    <div className="font-bold text-amber-900 mb-1">
+                      Tiêu chuẩn thương mại & Xuất khẩu (Khung chung · {selectedCrop.name}):
+                    </div>
+                    <ul className="list-disc pl-4 space-y-0.5 text-slate-700">
+                      {(selectedCrop.exportStandards || []).map((item, idx) => (
+                        <li key={idx}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="border-t border-amber-200/80 pt-2">
+                    <div className="font-bold text-[#132A1C] mb-1">
+                      Tiêu chuẩn kỹ thuật & Quy trình riêng (TCVN / QCVN / Quy trình chuyên biệt):
+                    </div>
+                    <ul className="list-disc pl-4 space-y-0.5 text-slate-700">
+                      {(selectedCrop.technicalStandards || []).map((item, idx) => (
+                        <li key={idx}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
 
                 {/* Standard-specific requirements box */}

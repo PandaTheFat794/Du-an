@@ -530,6 +530,43 @@ export default function App() {
     setLogs((prev) => prev.filter((item) => item.id !== id));
   };
 
+  const handleUpdateLog = async (id, updatedFields) => {
+    if (apiOnline) {
+      try {
+        const res = await apiRequest(`/api/logs/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          body: updatedFields,
+        });
+        if (res?.log) {
+          setLogs((prev) => prev.map((item) => (item.id === id ? res.log : item)));
+          return { ok: true, log: res.log };
+        }
+      } catch (err) {
+        return { ok: false, error: err?.message || 'Không thể cập nhật nhật ký.' };
+      }
+    }
+    setLogs((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              ...updatedFields,
+              updatedAt: new Date().toISOString(),
+              editHistory: [
+                ...(item.editHistory || []),
+                {
+                  editedAt: new Date().toISOString(),
+                  prevMaterial: item.material,
+                  prevNote: item.note,
+                },
+              ],
+            }
+          : item
+      )
+    );
+    return { ok: true };
+  };
+
   const handleEscalateToExpert = async ({ farmer, crop, question, imageDataUrl }) => {
     if (apiOnline) {
       try {
@@ -1301,6 +1338,7 @@ export default function App() {
                 onSaveNewFarmProfile={handleSaveNewFarmProfile}
                 logs={logs}
                 onAddLog={handleAddLog}
+                onUpdateLog={handleUpdateLog}
                 onDeleteLog={handleDeleteLog}
                 checkedIds={checkedIds}
                 setCheckedIds={handleUpdateCheckedIds}

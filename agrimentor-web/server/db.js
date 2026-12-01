@@ -75,7 +75,9 @@ export function createDatabase(dbPath = DEFAULT_DB_PATH) {
       note TEXT DEFAULT '',
       image_data_url TEXT,
       warning TEXT,
-      created_at TEXT NOT NULL
+      created_at TEXT NOT NULL,
+      updated_at TEXT,
+      edit_history_json TEXT
     );
 
     CREATE TABLE IF NOT EXISTS ai_conversations (

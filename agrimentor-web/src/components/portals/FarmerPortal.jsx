@@ -65,6 +65,8 @@ export default function FarmerPortal({
   apiOnline = true,
   farmProfile,
   setFarmProfile,
+  savedFarmProfiles = [],
+  onSaveNewFarmProfile,
   logs,
   onAddLog,
   onDeleteLog,
@@ -109,6 +111,8 @@ export default function FarmerPortal({
   const [speechNotice, setSpeechNotice] = useState('');
   const [escalateNotice, setEscalateNotice] = useState('');
   const [quickLogNotice, setQuickLogNotice] = useState('');
+  const [profileSaveNotice, setProfileSaveNotice] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
   const [showCalendar, setShowCalendar] = useState(false);
   const clock = useRealtimeClock(subTab === 'ai');
   const chatFileRef = useRef(null);
@@ -891,6 +895,40 @@ export default function FarmerPortal({
                   </span>
                 </div>
 
+                {savedFarmProfiles.length > 0 && (
+                  <div className="rounded-xl border border-emerald-200 bg-[#EFF7F0]/70 p-3 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-bold text-[#132A1C]">
+                        Chọn hồ sơ vườn đã lưu ({savedFarmProfiles.length})
+                      </label>
+                      <span className="text-[11px] font-semibold text-[#1B873F]">
+                        Đồng bộ Chuyên gia & Doanh nghiệp
+                      </span>
+                    </div>
+                    <select
+                      value={farmProfile.id || savedFarmProfiles[0]?.id || ''}
+                      onChange={(e) => {
+                        const found = savedFarmProfiles.find((p) => p.id === e.target.value);
+                        if (found) {
+                          setFarmProfile(found);
+                          setProfileSaveNotice(`Đã chuyển sang hồ sơ: ${found.farmName}`);
+                          setTimeout(() => setProfileSaveNotice(''), 3000);
+                        }
+                      }}
+                      className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-bold text-[#132A1C] focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
+                    >
+                      {savedFarmProfiles.map((p, idx) => {
+                        const cropObj = PILOT_CROPS.find((c) => c.id === p.cropId);
+                        return (
+                          <option key={p.id || idx} value={p.id || ''}>
+                            {p.farmName} — {cropObj?.name || p.cropId} ({p.region})
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-semibold text-[#4A6355] mb-1">
@@ -1046,6 +1084,57 @@ export default function FarmerPortal({
                       className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                     />
                   </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold text-[#4A6355] mb-1">
+                      Tên hồ sơ / Lô vườn (hiển thị cho Chuyên gia & Doanh nghiệp)
+                    </label>
+                    <input
+                      type="text"
+                      value={farmProfile.farmName || ''}
+                      onChange={(e) =>
+                        setFarmProfile((prev) => ({
+                          ...prev,
+                          farmName: e.target.value,
+                        }))
+                      }
+                      placeholder="Vd: Vườn Lúa SRP — ĐBSH Lô A1"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={savingProfile}
+                    onClick={async () => {
+                      if (!onSaveNewFarmProfile || savingProfile) return;
+                      setSavingProfile(true);
+                      try {
+                        const res = await onSaveNewFarmProfile(farmProfile, selectedCrop.name);
+                        if (res?.ok) {
+                          setProfileSaveNotice(
+                            'Đã lưu thành hồ sơ vườn mới và đồng bộ cho Chuyên gia & Doanh nghiệp.'
+                          );
+                        } else {
+                          setProfileSaveNotice(res?.error || 'Không thể lưu hồ sơ mới.');
+                        }
+                        setTimeout(() => setProfileSaveNotice(''), 4000);
+                      } finally {
+                        setSavingProfile(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#1B873F] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#156B32] disabled:opacity-60"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    {savingProfile ? 'Đang lưu hồ sơ...' : 'Lưu thành hồ sơ vườn mới'}
+                  </button>
+                  {profileSaveNotice && (
+                    <span className="text-xs font-semibold text-[#1B873F]">
+                      {profileSaveNotice}
+                    </span>
+                  )}
                 </div>
 
                 {/* Terrain & Capital technical recommendation */}

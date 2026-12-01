@@ -30,6 +30,8 @@ export default function InteractivePortals({
   onOpenTrace,
   farmProfile,
   setFarmProfile,
+  savedFarmProfiles,
+  onSaveNewFarmProfile,
   logs,
   onAddLog,
   onDeleteLog,
@@ -176,6 +178,8 @@ export default function InteractivePortals({
             apiOnline={apiOnline}
             farmProfile={farmProfile}
             setFarmProfile={setFarmProfile}
+            savedFarmProfiles={savedFarmProfiles}
+            onSaveNewFarmProfile={onSaveNewFarmProfile}
             logs={logs}
             onAddLog={onAddLog}
             onDeleteLog={onDeleteLog}

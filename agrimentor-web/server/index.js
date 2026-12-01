@@ -504,10 +504,30 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
             createdAt: r.created_at,
           }));
         const leadsRow = db.prepare('SELECT COUNT(*) AS cnt FROM contact_leads').get();
+        const plotRows =
+          authUser?.role === 'farmer'
+            ? authUser.id === 'ACC-FARM-01'
+              ? db.prepare("SELECT * FROM farms_plots WHERE user_id = ? OR id = 'PLOT-01' ORDER BY rowid DESC").all(authUser.id)
+              : db.prepare('SELECT * FROM farms_plots WHERE user_id = ? ORDER BY rowid DESC').all(authUser.id)
+            : plot
+              ? [plot]
+              : [];
+        const savedFarmProfiles = plotRows.map((p) => ({
+          id: p.id,
+          farmName: p.farm_name,
+          region: p.region,
+          terrain: p.terrain || 'Đất phù sa đồng bằng',
+          capitalBudget: p.capital_budget || '20 – 50 triệu đ/vụ',
+          areaHa: p.area_ha,
+          cropId: p.crop_id,
+          targetStandard: p.target_standard,
+          plantingDate: p.planting_date,
+        }));
 
         sendJson(res, 200, {
           farmProfile: plot
             ? {
+                id: plot.id,
                 farmName: plot.farm_name,
                 region: plot.region,
                 terrain: plot.terrain || 'Đất phù sa đồng bằng',
@@ -518,6 +538,7 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
                 plantingDate: plot.planting_date,
               }
             : null,
+          savedFarmProfiles,
           checkedIds: plot ? JSON.parse(plot.checked_ids_json || '[]') : [],
           logs,
           batches,
@@ -603,6 +624,90 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
           currentPlot.id
         );
         sendJson(res, 200, { ok: true });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/farm/profiles') {
+        const user = requireAuth(req, res, ['farmer']);
+        if (!user) return;
+        const body = await readJsonBody(req);
+        const profile = body.farmProfile || {};
+        const plotId = `PLOT-${Date.now().toString().slice(-6)}`;
+        const today = getTodayIso();
+        const farmName = String(profile.farmName || user.fullName || 'Vườn canh tác mới').trim();
+        const region = String(profile.region || user.region || 'Đồng bằng sông Hồng').trim();
+        const terrain = String(profile.terrain || 'Đất phù sa đồng bằng').trim();
+        const capitalBudget = String(profile.capitalBudget || '20 – 50 triệu đ/vụ').trim();
+        const areaHa = Number(profile.areaHa) || 0.5;
+        const cropId = String(profile.cropId || 'rice').trim();
+        const cropName = String(body.cropName || cropId).trim();
+        const targetStandard = String(profile.targetStandard || 'VietGAP (TCVN 11892-1:2026)').trim();
+        const plantingDate = String(profile.plantingDate || today).trim();
+
+        db.prepare(`
+          INSERT INTO farms_plots (id, user_id, farm_name, region, terrain, capital_budget, area_ha, crop_id, target_standard, planting_date, checked_ids_json, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          plotId,
+          user.id,
+          farmName,
+          region,
+          terrain,
+          capitalBudget,
+          areaHa,
+          cropId,
+          targetStandard,
+          plantingDate,
+          '[]',
+          today
+        );
+
+        const listingId = `FL-${Date.now().toString().slice(-6)}`;
+        const batchCode = `AM-${cropId.toUpperCase().slice(0, 4)}-${today.slice(0, 4)}-${Date.now().toString().slice(-3)}`;
+        const serverCompliance = computeServerCompliance(db, user.id);
+        db.prepare(`
+          INSERT INTO farm_listings (id, batch_code, farm_name, region, crop_id, crop_name, area_ha, compliance_score, phi_valid, level2_status, estimated_yield)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          listingId,
+          batchCode,
+          farmName,
+          `${region} · ${terrain}`,
+          cropId,
+          cropName,
+          areaHa,
+          serverCompliance.totalScore,
+          serverCompliance.phiValid ? 1 : 0,
+          'Hồ sơ mới đăng ký',
+          `${areaHa} ha · Vốn ${capitalBudget}`
+        );
+
+        const createdProfile = {
+          id: plotId,
+          farmName,
+          region,
+          terrain,
+          capitalBudget,
+          areaHa,
+          cropId,
+          targetStandard,
+          plantingDate,
+        };
+        const createdListing = {
+          id: listingId,
+          batchCode,
+          farmName,
+          region: `${region} · ${terrain}`,
+          cropId,
+          cropName,
+          areaHa,
+          complianceScore: serverCompliance.totalScore,
+          phiValid: serverCompliance.phiValid,
+          level2Status: 'Hồ sơ mới đăng ký',
+          estimatedYield: `${areaHa} ha · Vốn ${capitalBudget}`,
+        };
+
+        sendJson(res, 201, { ok: true, profile: createdProfile, listing: createdListing });
         return;
       }
 

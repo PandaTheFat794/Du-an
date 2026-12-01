@@ -161,13 +161,13 @@ function calculateDaysBetweenIso(isoDateStr) {
 }
 
 function getFarmerLogs(db, userId = null) {
-  if (userId && userId !== 'ACC-FARM-01') {
+  if (userId && userId !== 'ACC-FARMER-01' && userId !== 'ACC-FARM-01') {
     return db
       .prepare('SELECT * FROM farming_logs WHERE user_id = ? ORDER BY date DESC, rowid DESC')
       .all(userId);
   }
   return db
-    .prepare("SELECT * FROM farming_logs WHERE user_id = 'ACC-FARM-01' OR user_id IS NULL ORDER BY date DESC, rowid DESC")
+    .prepare("SELECT * FROM farming_logs WHERE user_id IN ('ACC-FARMER-01', 'ACC-FARM-01') OR user_id IS NULL ORDER BY date DESC, rowid DESC")
     .all();
 }
 
@@ -399,8 +399,9 @@ export function createApiServer({
       if (req.method === 'GET' && pathname === '/api/bootstrap') {
         const authUser = getOptionalAuthUser(req);
         const plot = getOrCreateFarmerPlot(db, authUser);
-        const logs = getFarmerLogs(db, authUser?.role === 'farmer' ? authUser.id : 'ACC-FARM-01').map((r) => ({
+        const logs = getFarmerLogs(db, authUser?.role === 'farmer' ? authUser.id : 'ACC-FARMER-01').map((r) => ({
           id: r.id,
+          farmId: r.farm_id || null,
           date: r.date,
           type: r.type,
           material: r.material,

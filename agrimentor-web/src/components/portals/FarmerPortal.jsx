@@ -452,7 +452,7 @@ export default function FarmerPortal({
 
   const quickQuestions = [
     'Tuần này cần làm gì?',
-    'Lá cà chua có đốm nâu, xử lý sinh học thế nào?',
+    'Lá lúa có vết đốm nâu, xử lý sinh học thế nào?',
     'Còn bao nhiêu ngày nữa đủ cách ly PHI?',
     'Có phun được Chlorpyrifos không?',
   ];

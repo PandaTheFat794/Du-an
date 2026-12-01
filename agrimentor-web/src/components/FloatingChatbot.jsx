@@ -356,20 +356,14 @@ export default function FloatingChatbot({
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <h3 className="text-sm font-bold truncate">Trợ lý AgriMentor</h3>
-                    {isLoggedIn ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold text-white ring-1 ring-white/30">
-                        <Sparkles className="h-2.5 w-2.5" /> Chuyên sâu
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-50">
-                        Cơ bản
-                      </span>
-                    )}
+                    <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-50">
+                      Cơ bản
+                    </span>
                   </div>
                   <p className="text-[11px] text-emerald-50/90 truncate">
                     {isLoggedIn
-                      ? `${currentUser.fullName} · ${selectedCrop.name} (${cropAgeDays} ngày)`
-                      : 'Khách · Đăng nhập để mở khóa phân tích vườn & ảnh'}
+                      ? `${currentUser.fullName} · Hỏi đáp cơ bản (vào M1/M4 để tư vấn chuyên sâu)`
+                      : 'Khách · Đăng nhập & vào Tư vấn chuyên gia để phân tích sâu'}
                   </p>
                 </div>
               </div>
@@ -600,9 +594,7 @@ export default function FloatingChatbot({
                   placeholder={
                     isListening
                       ? 'Đang nghe giọng nói...'
-                      : isLoggedIn
-                        ? 'Hỏi chuyên sâu về phân bón, sâu bệnh, PHI...'
-                        : 'Hỏi cơ bản về VietGAP, PHI...'
+                      : 'Hỏi cơ bản về VietGAP, PHI...'
                   }
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                 />
@@ -617,28 +609,23 @@ export default function FloatingChatbot({
               </form>
 
               {notice && <p className="text-[11px] text-amber-700">{notice}</p>}
-              {isLoggedIn && currentUser?.role === 'farmer' && (
-                <div className="flex items-center justify-between text-[11px] pt-0.5">
-                  {currentUser?.plan === 'farmer_pro' ? (
-                    <span className="font-semibold text-emerald-700">
-                      ✓ AI Pro · Không giới hạn · Ưu tiên phản hồi nhanh
-                    </span>
-                  ) : (
-                    <span className="text-slate-600">
-                      Còn <strong>{aiQuota.remaining ?? AI_BASIC_DAILY_LIMIT}/{aiQuota.dailyLimit ?? AI_BASIC_DAILY_LIMIT}</strong> lượt hôm nay{' '}
-                      {onOpenPricing && (
-                        <button
-                          type="button"
-                          onClick={onOpenPricing}
-                          className="ml-1 font-bold text-[#1B873F] underline"
-                        >
-                          Nâng cấp Pro
-                        </button>
-                      )}
-                    </span>
-                  )}
-                </div>
-              )}
+              <div className="flex items-center justify-between text-[11px] pt-0.5 text-slate-600">
+                <span>Bong bóng chỉ hỗ trợ hỏi cơ bản</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    if (isLoggedIn) {
+                      onOpenExpertTab?.();
+                    } else {
+                      onOpenAuth?.('login', 'farmer');
+                    }
+                  }}
+                  className="font-bold text-[#1B873F] underline hover:text-[#156B32]"
+                >
+                  {isLoggedIn ? 'Mở Tư vấn chuyên sâu →' : 'Đăng nhập Tư vấn →'}
+                </button>
+              </div>
             </div>
           </motion.div>
         )}
@@ -650,7 +637,7 @@ export default function FloatingChatbot({
         onClick={onToggle}
         className="flex h-14 w-14 items-center justify-center rounded-full bg-[#1B873F] text-white shadow-xl hover:bg-[#156d32] transition-all ring-4 ring-emerald-500/20"
         aria-label="Mở trợ lý AI AgriMentor"
-        title={isOpen ? 'Đóng trợ lý AI' : `Trợ lý AgriMentor (${isLoggedIn ? 'Chuyên sâu' : 'Cơ bản'})`}
+        title={isOpen ? 'Đóng trợ lý AI' : 'Trợ lý AgriMentor (Hỏi đáp Cơ bản)'}
       >
         {isOpen ? (
           <X className="h-6 w-6" />

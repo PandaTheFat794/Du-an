@@ -582,11 +582,15 @@ export const COMPLIANCE_CRITERIA = [
   { id: 'c3', label: 'Không sử dụng phân chuồng tươi chưa ủ hoai mục', weight: 12, mandatory: true },
   { id: 'c4', label: 'Thuốc BVTV nằm trong Danh mục được phép tại Việt Nam', weight: 12, mandatory: true },
   { id: 'c5', label: 'Tuân thủ đủ thời gian cách ly (PHI) trước khi thu hoạch', weight: 12, mandatory: true },
-  { id: 'c6', label: 'Lưu hóa đơn, nguồn gốc hạt giống/cây giống rõ ràng', weight: 8, mandatory: false },
-  { id: 'c7', label: 'Ghi chép nhật ký canh tác điện tử đầy đủ theo tuần', weight: 8, mandatory: false },
-  { id: 'c8', label: 'Thu gom vỏ bao bì thuốc BVTV đúng nơi quy định', weight: 8, mandatory: false },
-  { id: 'c9', label: 'Vệ sinh dụng cụ thu hoạch, không để nông sản chạm đất trần', weight: 8, mandatory: false },
-  { id: 'c10', label: 'Phân lô rõ ràng và gắn mã QR truy xuất nguồn gốc', weight: 8, mandatory: false },
+  { id: 'c6', label: 'Lưu hóa đơn, nguồn gốc hạt giống/cây giống rõ ràng', weight: 7, mandatory: false },
+  { id: 'c7', label: 'Ghi chép nhật ký canh tác điện tử đầy đủ theo tuần', weight: 7, mandatory: false },
+  { id: 'c8', label: 'Thu gom vỏ bao bì thuốc BVTV đúng nơi quy định', weight: 6, mandatory: false },
+  { id: 'c9', label: 'Vệ sinh dụng cụ thu hoạch, không để nông sản chạm đất trần', weight: 3, mandatory: false },
+  { id: 'c10', label: 'Vệ sinh cá nhân & sức khỏe người tham gia sản xuất/thu hoạch', weight: 3, mandatory: false },
+  { id: 'c11', label: 'Không dùng phân bón hữu cơ/chất cải tạo đất chưa qua kiểm soát nguồn gốc', weight: 3, mandatory: false },
+  { id: 'c12', label: 'Áp dụng IPM & hiệu chỉnh/vệ sinh bình phun đạt chuẩn trước khi phun', weight: 3, mandatory: false },
+  { id: 'c13', label: 'Tách biệt lô đạt chuẩn và lô chưa đạt sau thu hoạch (nhiệt độ/bao bì)', weight: 4, mandatory: false },
+  { id: 'c14', label: 'Phân lô rõ ràng và gắn mã QR truy xuất nguồn gốc', weight: 4, mandatory: false },
 ];
 
 export const FARM_REGION_OPTIONS = [
@@ -642,6 +646,7 @@ export const FARM_CAPITAL_OPTIONS = [
 
 export const INITIAL_FARM_PROFILE = {
   farmName: 'Hộ nông dân Thí điểm #01 — HTX Địa bàn 1',
+  pucCode: 'VN-HN-0124-001',
   region: 'Đồng bằng sông Hồng',
   terrain: 'Đất phù sa đồng bằng',
   capitalBudget: '20 – 50 triệu đ/vụ',
@@ -871,7 +876,7 @@ export const INITIAL_TICKETS = [
     status: 'Đã trả lời',
     slaHoursLeft: 0,
     aiConfidence: 'Cảnh báo rủi ro cao',
-    reply: 'Chuyên gia BVTV (Đơn vị đối tác): Rau cải còn 10 ngày thu hoạch không dùng thuốc hóa học PHI dài. Khuyến nghị dùng bẫy dính vàng + chế phẩm nấm xanh Metarhizium hoặc dầu Neem (PHI 3 ngày) và ghi đủ vào nhật ký.',
+    reply: 'Chuyên gia BVTV (TS. Nguyễn Văn Nam): Rau cải còn 10 ngày thu hoạch không dùng thuốc hóa học PHI dài. Khuyến nghị dùng bẫy dính vàng + chế phẩm nấm xanh Metarhizium (PHI 0–1 ngày) hoặc dầu Neem (PHI 3 ngày) và ghi đủ vào nhật ký.',
     rating: 5,
     imageDataUrl: null,
     createdAt: getOffsetIsoDate(1),
@@ -916,9 +921,9 @@ export const INITIAL_COOPERATION_OFFERS = [
 export const INITIAL_EXPERT_RECOMMENDATIONS = [
   {
     id: 'REC-01',
-    demandId: 'd2',
-    demandCompany: 'Hệ thống Phân phối Thực phẩm An toàn (Đối tác B)',
-    demandCrop: 'Rau ăn lá',
+    demandId: 'd1',
+    demandCompany: 'Doanh nghiệp Thu mua Nông sản Sạch (Đối tác A)',
+    demandCrop: 'Cây lúa',
     farmListingId: 'FL-02',
     farmName: 'Tổ hợp tác Thí điểm Địa bàn 2',
     batchCode: 'AM-LEAF-2026-042',
@@ -926,10 +931,10 @@ export const INITIAL_EXPERT_RECOMMENDATIONS = [
     complianceScore: 88,
     level2Status: 'Chờ lấy mẫu Mức 2',
     expertUserId: 'ACC-EXP-01',
-    expertName: 'TS. Trần Văn Chuyên Gia',
+    expertName: 'TS. Nguyễn Văn Nam',
     expertSpecialty: 'Bảo vệ thực vật',
     technicalNote:
-      'Đã rà soát nhật ký lô AM-LEAF-2026-042: dùng nhà lưới chắn côn trùng, chỉ phun dầu khoáng sinh học (đạt 10/7 ngày PHI), điểm Sơ kiểm 88%. Phù hợp thu mua ngay hoặc lấy mẫu Mức 2 bổ sung.',
+      'Đã rà soát nhật ký lô AM-LEAF-2026-042: dùng nhà lưới chắn côn trùng, chỉ phun dầu khoáng sinh học (đã cách ly 10 ngày / yêu cầu 1 ngày — Đạt), điểm Sơ kiểm 88%. Sẵn sàng thu mua (Đạt Mức 1) — Chờ kết quả Mức 2.',
     suggestedVolume: '2 tấn / ngày',
     status: 'Chờ doanh nghiệp xem',
     linkedOfferId: '',
@@ -1112,7 +1117,7 @@ export const INITIAL_ACCOUNTS = [
     id: 'ACC-EXP-01',
     role: 'expert',
     identifier: 'chuyengia@agrimentor.vn',
-    fullName: 'TS. Trần Văn Chuyên Gia',
+    fullName: 'TS. Nguyễn Văn Nam',
     organization: 'Hội đồng Nông học đối tác',
     region: 'Hà Nội',
     specialty: 'Bảo vệ thực vật',

@@ -445,14 +445,14 @@ test('7. Expert-Enterprise bridge, demand management, offer cancellation, and En
       proposedPrice: '38.000đ/kg',
       proposedVolume: '18 tấn / vụ',
       recommendationId: recId,
-      endorsedByExpert: 'TS. Trần Văn Chuyên Gia',
+      endorsedByExpert: 'TS. Nguyễn Văn Nam',
       expertNote: 'Vùng cây ăn quả đạt Sơ kiểm 84% và đã có phiếu MRL Mức 2.',
       message: 'Đề nghị bao tiêu theo giới thiệu của chuyên gia.',
     },
   });
   assert.equal(offerFromRec.status, 201);
   assert.equal(offerFromRec.data.offer.proposedPrice, '38.000đ/kg');
-  assert.equal(offerFromRec.data.offer.endorsedByExpert, 'TS. Trần Văn Chuyên Gia');
+  assert.equal(offerFromRec.data.offer.endorsedByExpert, 'TS. Nguyễn Văn Nam');
 
   // E. Enterprise cancels pending offer -> status becomes 'Đã hủy' and can re-send
   const cancelRes = await reqJson(`/api/offers/${offerFromRec.data.offer.id}/cancel`, {

@@ -1234,7 +1234,7 @@ export default function App() {
       complianceScore: listing.complianceScore,
       level2Status: listing.level2Status,
       expertUserId: currentUser?.id || 'ACC-EXP-01',
-      expertName: currentUser?.fullName || 'TS. Trần Văn Chuyên Gia',
+      expertName: currentUser?.fullName || 'TS. Nguyễn Văn Nam',
       expertSpecialty: currentUser?.specialty || '',
       technicalNote: payload.technicalNote,
       suggestedVolume: payload.suggestedVolume || listing.estimatedYield,

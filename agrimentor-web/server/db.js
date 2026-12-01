@@ -224,6 +224,18 @@ export function createDatabase(dbPath = DEFAULT_DB_PATH) {
     // Cột meeting_link đã tồn tại
   }
 
+  for (const stmt of [
+    "ALTER TABLE farms_plots ADD COLUMN puc_code TEXT DEFAULT '';",
+    "ALTER TABLE compliance_level2_requests ADD COLUMN sample_weight TEXT DEFAULT '';",
+    "ALTER TABLE compliance_level2_requests ADD COLUMN delivery_method TEXT DEFAULT '';",
+  ]) {
+    try {
+      db.exec(stmt);
+    } catch {
+      // Cột đã tồn tại
+    }
+  }
+
   try {
     db.exec("ALTER TABLE users ADD COLUMN plan TEXT NOT NULL DEFAULT 'farmer_basic';");
     db.exec(`
@@ -359,7 +371,7 @@ export function seedDatabase(db, forceReset = false) {
   insertUser.run(
     'ACC-EXP-01',
     'expert',
-    'TS. Trần Văn Chuyên Gia',
+    'TS. Nguyễn Văn Nam',
     'chuyengia@agrimentor.vn',
     'Hội đồng Nông học đối tác',
     'Hà Nội',
@@ -480,8 +492,8 @@ export function seedDatabase(db, forceReset = false) {
     INSERT INTO expert_tickets (id, farmer, crop, question, category, status, sla_hours_left, ai_confidence, reply, rating, image_data_url, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
-  insertTicket.run('TK-104', 'Hộ nông dân Thí điểm #01 (HTX Địa bàn 1)', 'Cà chua (Ngày 42)', 'Lá cà chua có đốm nâu đồng tâm và rụng lá gốc, trời ẩm 3 ngày nay. AI gợi ý bệnh đốm vòng nhưng tôi muốn hỏi thuốc sinh học nào phun được khi sắp thu hoạch?', 'Bảo vệ thực vật', 'Chờ chuyên gia', 6, 'Trung bình (Chuyển tiếp)', '', null, null, getOffsetIsoDate(0));
-  insertTicket.run('TK-103', 'Hộ nông dân Thí điểm #02 (THT Địa bàn 2)', 'Rau cải ngọt (Ngày 18)', 'Bọ nhảy xuất hiện nhiều ở mép luống, có được dùng thuốc hóa học nhóm Pyrethroid không?', 'Quản lý dịch hại (IPM)', 'Đã trả lời', 0, 'Cảnh báo rủi ro cao', 'Chuyên gia BVTV (Đơn vị đối tác): Rau cải còn 10 ngày thu hoạch không dùng thuốc hóa học PHI dài. Khuyến nghị dùng bẫy dính vàng + chế phẩm nấm xanh Metarhizium hoặc dầu Neem (PHI 3 ngày) và ghi đủ vào nhật ký.', 5, null, getOffsetIsoDate(1));
+  insertTicket.run('TK-104', 'Hộ nông dân Thí điểm #01 (HTX Địa bàn 1)', 'Cây lúa (Ngày 43)', 'Lá lúa có vết đốm nâu và sâu cuốn lá nhẹ, trời ẩm 3 ngày nay. AI gợi ý phòng trừ sinh học nhưng tôi muốn hỏi chế phẩm nào phun an toàn khi sắp trổ?', 'Bảo vệ thực vật', 'Chờ chuyên gia', 6, 'Trung bình (Chuyển tiếp)', '', null, null, getOffsetIsoDate(0));
+  insertTicket.run('TK-103', 'Hộ nông dân Thí điểm #02 (THT Địa bàn 2)', 'Rau cải ngọt (Ngày 18)', 'Bọ nhảy xuất hiện nhiều ở mép luống, có được dùng thuốc hóa học nhóm Pyrethroid không?', 'Quản lý dịch hại (IPM)', 'Đã trả lời', 0, 'Cảnh báo rủi ro cao', 'Chuyên gia BVTV (TS. Nguyễn Văn Nam): Rau cải còn 10 ngày thu hoạch không dùng thuốc hóa học PHI dài. Khuyến nghị dùng bẫy dính vàng + chế phẩm nấm xanh Metarhizium (PHI 0–1 ngày) hoặc dầu Neem (PHI 3 ngày) và ghi đủ vào nhật ký.', 5, null, getOffsetIsoDate(1));
 
   db.prepare(`
     INSERT INTO expert_appointments (id, queue_number, farmer, category, date, time_slot, note, status, meeting_link)
@@ -515,9 +527,9 @@ export function seedDatabase(db, forceReset = false) {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     'REC-01',
-    'd2',
-    'Hệ thống Phân phối Thực phẩm An toàn (Đối tác B)',
-    'Rau ăn lá',
+    'd1',
+    'Doanh nghiệp Thu mua Nông sản Sạch (Đối tác A)',
+    'Cây lúa',
     'FL-02',
     'Tổ hợp tác Thí điểm Địa bàn 2',
     'AM-LEAF-2026-042',
@@ -525,9 +537,9 @@ export function seedDatabase(db, forceReset = false) {
     88,
     'Chờ lấy mẫu Mức 2',
     'ACC-EXP-01',
-    'TS. Trần Văn Chuyên Gia',
+    'TS. Nguyễn Văn Nam',
     'Bảo vệ thực vật',
-    'Đã rà soát nhật ký lô AM-LEAF-2026-042: dùng nhà lưới chắn côn trùng, chỉ phun dầu khoáng sinh học (đạt 10/7 ngày PHI), điểm Sơ kiểm 88%. Phù hợp thu mua ngay hoặc lấy mẫu Mức 2 bổ sung.',
+    'Đã rà soát nhật ký lô AM-LEAF-2026-042: dùng nhà lưới chắn côn trùng, chỉ phun dầu khoáng sinh học (đã cách ly 10 ngày / yêu cầu 1 ngày — Đạt), điểm Sơ kiểm 88%. Sẵn sàng thu mua (Đạt Mức 1) — Chờ kết quả Mức 2.',
     '2 tấn / ngày',
     'Chờ doanh nghiệp xem',
     '',

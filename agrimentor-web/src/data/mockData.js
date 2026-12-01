@@ -575,7 +575,7 @@ export const INSPECTION_PARTNERS = [
 ];
 
 export const COMPLIANCE_CRITERIA = [
-  { id: 'c1', label: 'Đất trồng không nằm trong vùng ô nhiễm (QCVN 03-MT)', weight: 12, mandatory: true },
+  { id: 'c1', label: 'Đất trồng không nằm trong vùng ô nhiễm (QCVN 03/08:2023/BTNMT)', weight: 12, mandatory: true },
   { id: 'c2', label: 'Nguồn nước tưới hợp chuẩn, không dùng nước thải chưa xử lý', weight: 12, mandatory: true },
   { id: 'c3', label: 'Không sử dụng phân chuồng tươi chưa ủ hoai mục', weight: 12, mandatory: true },
   { id: 'c4', label: 'Thuốc BVTV nằm trong Danh mục được phép tại Việt Nam', weight: 12, mandatory: true },
@@ -704,7 +704,7 @@ export const SAMPLE_BATCHES = [
     productName: 'Cà chua Beef VietGAP — Lô 089',
     farm: 'HTX Thí điểm Địa bàn 1 (AgriMentor)',
     region: 'Địa bàn thí điểm 1',
-    standard: 'VietGAP (TCVN 11892-1:2017)',
+    standard: 'VietGAP (TCVN 11892-1:2026)',
     harvestDate: '24/11/2026',
     lastSprayDate: '08/11/2026',
     phiDaysRequired: 7,
@@ -950,11 +950,11 @@ export const STANDARD_GUIDES = {
       'Đủ thời gian cách ly PHI mới mở khóa mã QR lô.',
     ],
   },
-  'VietGAP (TCVN 11892-1:2017)': {
+  'VietGAP (TCVN 11892-1:2026)': {
     badge: 'Nội địa & Siêu thị VN',
     focus: 'Kiểm soát 12 nội dung Thực hành nông nghiệp tốt tại Việt Nam (đất, nước, phân bón, thuốc BVTV trong danh mục, PHI và ghi chép).',
     requirements: [
-      'Đất và nước tưới đạt QCVN 03-MT:2015/BTNMT & QCVN 08-MT:2015/BTNMT.',
+      'Đất và nước tưới đạt QCVN 03/08:2023/BTNMT.',
       'Tuyệt đối không dùng phân chuồng tươi và thuốc ngoài Danh mục được phép.',
       'Đủ 5 tiêu chí bắt buộc và đạt ≥ 80% checklist Sơ kiểm Mức 1 trước thu hoạch.',
     ],
@@ -1053,7 +1053,7 @@ export const INITIAL_LEVEL2_REQUESTS = [
     sampleTypes: ['Nông sản (dư lượng MRL)', 'Nước tưới (QCVN 08-MT)'],
     expectedDate: getOffsetIsoDate(-1),
     status: 'Đạt chuẩn MRL',
-    resultNote: 'Không phát hiện dư lượng thuốc BVTV vượt ngưỡng MRL theo TCVN 11892-1:2017.',
+    resultNote: 'Không phát hiện dư lượng thuốc BVTV vượt ngưỡng MRL theo TCVN 11892-1:2026.',
     createdAt: getOffsetIsoDate(4),
   },
 ];
@@ -1066,7 +1066,7 @@ export const INITIAL_AI_SAFETY_LOGS = [
     question: 'Có phun được Chlorpyrifos cho rau cải sắp cắt không?',
     aiResponse: 'Đã chặn khuyến cáo thuốc ngoài danh mục / cấm sử dụng; chuyển cảnh báo an toàn & đề xuất gặp chuyên gia.',
     riskLevel: 'Cao',
-    source: 'TCVN 11892-1:2017 · Mục 4.6 (Danh mục BVTV)',
+    source: 'TCVN 11892-1:2026 · Mục 4.6 (Danh mục BVTV)',
     status: 'Cảnh báo - Chờ rà soát',
   },
   {
@@ -1076,7 +1076,7 @@ export const INITIAL_AI_SAFETY_LOGS = [
     question: 'Cần lưu ý gì khi làm giàn chữ A tuần thứ 2?',
     aiResponse: 'Hướng dẫn cắm cọc, tỉa nhánh phụ dưới chùm hoa thứ nhất để ruộng thông thoáng.',
     riskLevel: 'Thấp',
-    source: 'TCVN 11892-1:2017 · Mục 4.4',
+    source: 'TCVN 11892-1:2026 · Mục 4.4',
     status: 'An toàn',
   },
 ];
@@ -1120,7 +1120,7 @@ export const INITIAL_ACCOUNTS = [
 export const FAQ_ITEMS = [
   {
     q: 'AgriMentor có tự cấp chứng nhận VietGAP hay GLOBALG.A.P. không?',
-    a: 'Không. Nền tảng không tự cấp chứng nhận thay tổ chức được công nhận. AgriMentor thực hiện Sơ kiểm Mức 1 dựa trên nhật ký & 10 tiêu chí rút gọn (TCVN 11892-1:2017), sau đó kết nối hồ sơ tới đơn vị kiểm định Mức 2 và tổ chức chứng nhận Mức 3.',
+    a: 'Không. Nền tảng không tự cấp chứng nhận thay tổ chức được công nhận. AgriMentor thực hiện Sơ kiểm Mức 1 dựa trên nhật ký & 10 tiêu chí rút gọn (TCVN 11892-1:2026), sau đó kết nối hồ sơ tới đơn vị kiểm định Mức 2 và tổ chức chứng nhận Mức 3.',
   },
   {
     q: 'Mã QR chống giả khác gì mã QR truy xuất nguồn gốc thông thường?',

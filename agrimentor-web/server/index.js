@@ -66,6 +66,7 @@ function toUserDto(row) {
     organization: row.organization,
     region: row.region,
     specialty: row.specialty,
+    plan: row.plan || (row.role === 'farmer' ? 'farmer_basic' : 'none'),
     createdAt: row.created_at,
   };
 }
@@ -231,7 +232,16 @@ function computeServerCompliance(db, userId = null) {
   };
 }
 
-export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
+const PLAN_ROLES = {
+  farmer_basic: 'farmer',
+  farmer_pro: 'farmer',
+  enterprise: 'enterprise',
+};
+
+export function createApiServer({
+  dbPath = DEFAULT_DB_PATH,
+  aiBasicDailyLimit = Number(process.env.AGRIMENTOR_AI_BASIC_DAILY_LIMIT) || 5,
+} = {}) {
   const db = createDatabase(dbPath);
   seedDatabase(db, false);
 
@@ -312,10 +322,11 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
 
         const id = `ACC-${Date.now().toString().slice(-6)}`;
         const createdAt = getTodayIso();
+        const defaultPlan = role === 'farmer' ? 'farmer_basic' : 'none';
         db.prepare(`
-          INSERT INTO users (id, role, full_name, identifier, organization, region, specialty, password_hash, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).run(id, role, fullName, identifier, organization, region, specialty, hashPassword(password), createdAt);
+          INSERT INTO users (id, role, full_name, identifier, organization, region, specialty, plan, password_hash, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(id, role, fullName, identifier, organization, region, specialty, defaultPlan, hashPassword(password), createdAt);
 
         const user = toUserDto(db.prepare('SELECT * FROM users WHERE id = ?').get(id));
         if (role === 'farmer') {
@@ -351,6 +362,32 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
         const user = requireAuth(req, res);
         if (!user) return;
         sendJson(res, 200, { user });
+        return;
+      }
+
+      // 4b. Subscription Plan (Demo mode instant switch)
+      if (req.method === 'PUT' && pathname === '/api/me/plan') {
+        const user = requireAuth(req, res);
+        if (!user) return;
+        const body = await readJsonBody(req);
+        const planId = String(body.planId || '').trim();
+        const requiredRole = PLAN_ROLES[planId];
+        if (!requiredRole) {
+          sendJson(res, 400, { error: 'Gói không hợp lệ.' });
+          return;
+        }
+        if (user.role !== requiredRole) {
+          sendJson(res, 403, {
+            error:
+              requiredRole === 'farmer'
+                ? 'Gói này chỉ dành cho tài khoản Nông dân.'
+                : 'Gói này chỉ dành cho tài khoản Doanh nghiệp.',
+          });
+          return;
+        }
+        db.prepare('UPDATE users SET plan = ? WHERE id = ?').run(planId, user.id);
+        const updatedRow = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
+        sendJson(res, 200, { user: toUserDto(updatedRow) });
         return;
       }
 
@@ -1097,10 +1134,33 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
         return;
       }
 
-      // 14. AI Chat (Public basic mode for guests, deep RAG + Gemini mode when logged in) & AI Safety Logs
+      // 14. AI Chat (Public basic mode for guests, quota-limited basic for farmer_basic, full RAG + Gemini for Pro/Enterprise/Expert) & AI Safety Logs
       if (req.method === 'POST' && pathname === '/api/ai/chat') {
         const user = getOptionalAuthUser(req);
         const body = await readJsonBody(req);
+        const isBasicFarmer = Boolean(user) && user.role === 'farmer' && user.plan !== 'farmer_pro';
+        const fullAccess = Boolean(user) && !isBasicFarmer;
+        const today = getTodayIso();
+
+        if (isBasicFarmer) {
+          const usageRow = db
+            .prepare('SELECT count FROM ai_usage WHERE user_id = ? AND usage_date = ?')
+            .get(user.id, today);
+          const used = usageRow ? Number(usageRow.count) : 0;
+          if (used >= aiBasicDailyLimit) {
+            sendJson(res, 200, {
+              limitReached: true,
+              answer: null,
+              error: `Gói Nông dân Cơ bản đã dùng hết ${aiBasicDailyLimit}/${aiBasicDailyLimit} lượt hỏi AI hôm nay. Nâng cấp Nông dân Pro để hỏi AI không giới hạn, phân tích ảnh và ưu tiên phản hồi nhanh.`,
+              accessTier: 'basic',
+              remaining: 0,
+              dailyLimit: aiBasicDailyLimit,
+              plan: user.plan,
+            });
+            return;
+          }
+        }
+
         const result = await askAgriMentorAi({
           question: body.question,
           cropId: body.cropId,
@@ -1112,10 +1172,24 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
           capitalBudget: body.capitalBudget,
           areaHa: body.areaHa,
           phiStatus: body.phiStatus,
-          imageDataUrl: user ? body.imageDataUrl : null,
-          history: user ? body.history : [],
-          isAuthenticated: Boolean(user),
+          imageDataUrl: fullAccess ? body.imageDataUrl : null,
+          history: fullAccess ? body.history : [],
+          isAuthenticated: fullAccess,
         });
+
+        let remaining = null;
+        if (isBasicFarmer) {
+          db.prepare(`
+            INSERT INTO ai_usage (user_id, usage_date, count)
+            VALUES (?, ?, 1)
+            ON CONFLICT(user_id, usage_date) DO UPDATE SET count = count + 1
+          `).run(user.id, today);
+          const updatedUsage = db
+            .prepare('SELECT count FROM ai_usage WHERE user_id = ? AND usage_date = ?')
+            .get(user.id, today);
+          const newCount = updatedUsage ? Number(updatedUsage.count) : 1;
+          remaining = Math.max(0, aiBasicDailyLimit - newCount);
+        }
 
         let safetyLog = null;
         if (user && result.riskLevel !== 'Thấp') {
@@ -1128,7 +1202,7 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
           `).run(
             id,
-            body.cropName || 'Cà chua / Dưa chuột',
+            body.cropName || 'Cây lúa',
             String(body.question || 'Ảnh cây trồng').trim(),
             result.answer,
             result.riskLevel,
@@ -1138,7 +1212,7 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
           );
           safetyLog = {
             id,
-            crop: body.cropName || 'Cà chua / Dưa chuột',
+            crop: body.cropName || 'Cây lúa',
             question: String(body.question || 'Ảnh cây trồng').trim(),
             aiResponse: result.answer,
             riskLevel: result.riskLevel,
@@ -1152,7 +1226,10 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
           ...result,
           safetyLog,
           userId: user?.id || null,
-          accessTier: user ? 'pro' : 'basic',
+          accessTier: fullAccess ? 'pro' : 'basic',
+          remaining,
+          dailyLimit: isBasicFarmer ? aiBasicDailyLimit : null,
+          plan: user?.plan || null,
         });
         return;
       }

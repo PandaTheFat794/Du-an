@@ -1092,6 +1092,7 @@ export const INITIAL_ACCOUNTS = [
     organization: 'HTX Địa bàn 1',
     region: 'Địa bàn thí điểm 1',
     specialty: '',
+    plan: 'farmer_pro',
     passwordHash: hashPassword('123456'),
     createdAt: getOffsetIsoDate(15),
   },
@@ -1103,6 +1104,7 @@ export const INITIAL_ACCOUNTS = [
     organization: 'Doanh nghiệp Thu mua Nông sản Sạch (Đối tác A)',
     region: 'Địa bàn thí điểm 1',
     specialty: '',
+    plan: 'enterprise',
     passwordHash: hashPassword('123456'),
     createdAt: getOffsetIsoDate(15),
   },
@@ -1114,6 +1116,7 @@ export const INITIAL_ACCOUNTS = [
     organization: 'Hội đồng Nông học đối tác',
     region: 'Hà Nội',
     specialty: 'Bảo vệ thực vật',
+    plan: 'none',
     passwordHash: hashPassword('123456'),
     createdAt: getOffsetIsoDate(15),
   },
@@ -1130,7 +1133,7 @@ export const FAQ_ITEMS = [
   },
   {
     q: 'Nông dân sử dụng nền tảng có mất phí không?',
-    a: 'Miễn phí 100% cho nông dân đối với các chức năng cốt lõi: hỏi đáp Trợ lý AI, xem lộ trình chuẩn, ghi nhật ký điện tử và sơ kiểm Mức 1. Doanh nghiệp trả phí thành viên (1,5–3 triệu/tháng) hoặc phí dịch vụ theo lô hàng.',
+    a: 'Miễn phí 100% ở gói Nông dân Cơ bản (5 lượt hỏi AI/ngày, lộ trình canh tác, nhật ký điện tử và Sơ kiểm Mức 1). Khi nâng cấp Nông dân Pro (149.000đ/tháng), bà con được hỏi AI không giới hạn, phân tích ảnh và giảm 15% phí kiểm nghiệm Mức 2, giảm 20% tem QR. Doanh nghiệp & HTX sử dụng gói 1.200.000đ/tháng kèm chiết khấu 25%.',
   },
   {
     q: 'Làm sao đảm bảo Trợ lý AI không tư vấn sai thuốc bảo vệ thực vật?',
@@ -1141,3 +1144,86 @@ export const FAQ_ITEMS = [
     a: 'Có. Dữ liệu nhật ký canh tác điện tử, định danh vùng trồng và mã QR lô hàng được thiết kế theo chuẩn TCVN 12850:2019, sẵn sàng cho quy định định danh, xác thực và truy xuất nguồn gốc từ 01/01/2027.',
   },
 ];
+
+export const AI_BASIC_DAILY_LIMIT = 5;
+export const LEVEL2_BASE_FEE = 1200000;
+export const QR_STAMP_BASE_PRICE = 230000;
+
+export const SUBSCRIPTION_PLANS = [
+  {
+    id: 'farmer_basic',
+    role: 'farmer',
+    name: 'Nông dân Cơ bản',
+    shortName: 'Cơ bản',
+    pill: 'Hỗ trợ chuẩn VietGAP',
+    price: 0,
+    priceLabel: '0đ',
+    period: 'Miễn phí trọn đời',
+    featured: false,
+    aiLabel: 'Giới hạn 5 lượt hỏi AI/ngày (chỉ văn bản)',
+    labDiscount: 0,
+    qrDiscount: 0,
+    description:
+      'Phù hợp hộ canh tác mới làm quen nhật ký điện tử, theo dõi lộ trình cây trồng và Sơ kiểm Mức 1.',
+    features: [
+      'Hỏi AI kỹ thuật 5 lượt/ngày (văn bản, không phân tích ảnh)',
+      'Lộ trình canh tác & lịch thời gian thực',
+      'Nhật ký điện tử, cảnh báo PHI & Sơ kiểm Mức 1',
+      'Giá gốc kiểm nghiệm Mức 2 & tem QR',
+    ],
+  },
+  {
+    id: 'farmer_pro',
+    role: 'farmer',
+    name: 'Nông dân Pro',
+    shortName: 'Pro',
+    pill: 'Phổ biến nhất · AI không giới hạn',
+    price: 149000,
+    priceLabel: '149.000đ',
+    period: '/ tháng',
+    featured: true,
+    aiLabel: 'AI Pro không giới hạn · Ưu tiên phản hồi nhanh',
+    labDiscount: 15,
+    qrDiscount: 20,
+    description:
+      'Tối ưu cho nhà vườn chuyên nghiệp cần AI phân tích ảnh bệnh hại và chiết khấu khi kiểm nghiệm, in tem.',
+    features: [
+      'AI Pro không giới hạn, ưu tiên phản hồi nhanh',
+      'Phân tích ảnh lá bệnh & nhớ ngữ cảnh hội thoại',
+      'Giảm 15% phí kiểm nghiệm Mức 2',
+      'Giảm 20% tem QR chống giả + tặng 500 tem/vụ',
+      '2 lượt hẹn chuyên gia 1-1/tháng & ưu tiên hiển thị tới Doanh nghiệp',
+    ],
+  },
+  {
+    id: 'enterprise',
+    role: 'enterprise',
+    name: 'Doanh nghiệp & HTX',
+    shortName: 'DN',
+    pill: 'Lọc vùng trồng & Kết nối chuỗi',
+    price: 1200000,
+    priceLabel: '1.200.000đ',
+    period: '/ tháng',
+    featured: false,
+    aiLabel: 'AI không giới hạn cho toàn đội ngũ thu mua',
+    labDiscount: 25,
+    qrDiscount: 25,
+    description:
+      'Dành cho HTX và doanh nghiệp thu mua cần lọc nguồn cung đạt chuẩn M1/M2 và ký bao tiêu B2B.',
+    features: [
+      'Lọc vùng trồng đạt Sơ kiểm M1/M2 & gửi đề nghị thu mua',
+      'Xem chi tiết hồ sơ sơ kiểm, nhật ký phun/bón & PHI',
+      'Giảm 25% phí kiểm nghiệm Mức 2 theo lô',
+      'Giảm 25% tem QR động 6 số PIN (172.500đ/10.000 tem)',
+      'AI không giới hạn & kết nối 20 vùng trồng được bảo chứng/tháng',
+    ],
+  },
+];
+
+export const getPlanById = (id) =>
+  SUBSCRIPTION_PLANS.find((p) => p.id === id) || null;
+
+export const applyDiscount = (base, pct) =>
+  Math.round((Number(base) * (100 - (Number(pct) || 0))) / 100);
+
+export const formatVnd = (n) => `${Number(n || 0).toLocaleString('vi-VN')}đ`;

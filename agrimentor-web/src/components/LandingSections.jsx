@@ -15,9 +15,10 @@ import {
   Layers,
   FileCheck2,
   Sprout,
+  Loader2,
 } from 'lucide-react';
 import HeroPhoneMockup from './HeroPhoneMockup';
-import { PILOT_CROPS, FAQ_ITEMS } from '../data/mockData';
+import { PILOT_CROPS, FAQ_ITEMS, SUBSCRIPTION_PLANS } from '../data/mockData';
 
 const sectionReveal = {
   initial: { opacity: 0, y: 18 },
@@ -26,12 +27,28 @@ const sectionReveal = {
   transition: { duration: 0.38, ease: 'easeOut' },
 };
 
-export default function LandingSections({ onOpenPortal, onSubmitLead }) {
+export default function LandingSections({ onOpenPortal, onSubmitLead, currentUser, onSelectPlan }) {
   const [openFaq, setOpenFaq] = useState(null);
   const [liveScans, setLiveScans] = useState(1428);
   const [formSent, setFormSent] = useState(false);
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [showDecreeModal, setShowDecreeModal] = useState(false);
+  const [pendingPlanId, setPendingPlanId] = useState(null);
+  const [planMsg, setPlanMsg] = useState(null);
+
+  useEffect(() => {
+    const onOpenDecree = () => setShowDecreeModal(true);
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setShowDecreeModal(false);
+    };
+    window.addEventListener('agrimentor:open-decree', onOpenDecree);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('agrimentor:open-decree', onOpenDecree);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
   const [formData, setFormData] = useState({
     name: '',
     company: '',
@@ -48,8 +65,6 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
     }, 4500);
     return () => clearInterval(id);
   }, []);
-
-  const [showDecreeModal, setShowDecreeModal] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -548,159 +563,134 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-10">
             <span className="inline-block rounded-full bg-[#1B873F]/10 px-3 py-1 text-xs font-bold text-[#1B873F] mb-3">
-              Minh bạch chi phí · Chiết khấu sâu khi dùng gói
+              Minh bạch chi phí · Chiết khấu thật khi sử dụng
             </span>
             <h2 className="font-editorial text-3xl font-bold text-[#132A1C] sm:text-4xl">
-              Gói dịch vụ tương xứng giá trị &amp; Ưu đãi chiết khấu
+              3 gói dịch vụ — chiết khấu thật khi sử dụng
             </h2>
             <p className="mt-3 text-sm text-[#2D4739] leading-relaxed">
-              Miễn phí cơ bản cho hộ nông dân. Khi nâng cấp gói, cả nông dân lẫn doanh nghiệp đều nhận chiết khấu trực tiếp phí kiểm nghiệm Mức 2, tem QR chống giả và ưu tiên kết nối bao tiêu.
+              Nông dân Cơ bản miễn phí trọn đời (giới hạn 5 lượt hỏi AI/ngày). Nâng cấp Nông dân Pro hoặc Doanh nghiệp để mở khóa AI không giới hạn và nhận chiết khấu kiểm nghiệm Mức 2, tem QR.
             </p>
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 items-stretch">
-            {/* Card 1: Nông dân / Hộ cá thể */}
-            <div className="flex flex-col rounded-2xl border border-[#C6DFCD] bg-[#FAFDFB] p-6 shadow-soft">
-              <span className="text-xs font-bold uppercase tracking-wide text-[#4A6355]">
-                Hộ Nông dân &amp; Vườn Pro
-              </span>
-              <div className="mt-2 flex items-baseline gap-1">
-                <span className="text-3xl font-extrabold text-[#132A1C]">199.000đ</span>
-                <span className="text-xs text-[#4A6355]">/ tháng (Bản cơ bản: 0đ)</span>
-              </div>
-              <p className="mt-2 text-xs text-[#2D4739]">
-                Dành cho nhà vườn muốn chuẩn hóa VietGAP 2026, bán giá cao hơn cho siêu thị &amp; HTX.
-              </p>
-              <ul className="mt-5 space-y-2.5 text-xs text-[#2D4739] flex-1">
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1B873F] mt-0.5" />
-                  <span><strong>Chiết khấu 15%</strong> phí kiểm nghiệm dư lượng MRL Mức 2 tại phòng lab đối tác</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1B873F] mt-0.5" />
-                  <span><strong>Giảm 20%</strong> chi phí in tem QR chống giả (chỉ còn ~18₫/tem) &amp; tặng 500 tem/vụ</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1B873F] mt-0.5" />
-                  <span>Tư vấn AI Pro không giới hạn + 2 lượt đặt lịch chuyên gia 1-1/tháng</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1B873F] mt-0.5" />
-                  <span>Ưu tiên hiển thị hồ sơ vườn trồng đạt Sơ kiểm ≥ 80% tới Doanh nghiệp</span>
-                </li>
-              </ul>
-              <button
-                onClick={() => onOpenPortal('farmer')}
-                className="mt-6 w-full rounded-xl border border-[#1B873F] bg-white py-2.5 text-xs font-bold text-[#1B873F] hover:bg-[#EFF7F0]"
-              >
-                Bắt đầu với Cổng Nông dân
-              </button>
-            </div>
-
-            {/* Card 2: HTX & Doanh nghiệp thu mua (Featured) */}
-            <div className="relative flex flex-col rounded-2xl border-2 border-[#1B873F] bg-white p-6 shadow-xl">
-              <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#1B873F] px-3 py-0.5 text-[11px] font-bold text-white whitespace-nowrap">
-                Phổ biến nhất · Chống giả &amp; Nghị định 372
-              </span>
-              <span className="text-xs font-bold uppercase tracking-wide text-[#1B873F] mt-1">
-                HTX &amp; Doanh nghiệp thu mua
-              </span>
-              <div className="mt-2 flex items-baseline gap-1">
-                <span className="text-3xl font-extrabold text-[#132A1C]">1.500.000đ</span>
-                <span className="text-xs text-[#4A6355]">/ tháng</span>
-              </div>
-              <p className="mt-2 text-xs text-[#2D4739]">
-                Quản lý nhiều vùng trồng, lọc nguồn cung đạt chuẩn Sơ kiểm M1/M2 &amp; ký bao tiêu B2B.
-              </p>
-              <ul className="mt-5 space-y-2.5 text-xs text-[#2D4739] flex-1">
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1B873F] mt-0.5" />
-                  <span><strong>Chiết khấu 25%</strong> toàn bộ phí xét nghiệm MRL / QCVN 03-08 Mức 2 theo lô</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1B873F] mt-0.5" />
-                  <span><strong>Giảm 25%</strong> gói tem QR động chống giả 6 số PIN (chỉ 172.000đ / 10.000 tem)</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1B873F] mt-0.5" />
-                  <span>Xem chi tiết Hồ sơ Sơ kiểm, nhật ký phun/bón &amp; PHI thực tế của từng nông hộ</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1B873F] mt-0.5" />
-                  <span>Miễn phí kết nối trực tiếp tới 20 vùng trồng được chuyên gia bảo chứng/tháng</span>
-                </li>
-              </ul>
-              <button
-                onClick={() => onOpenPortal('enterprise')}
-                className="mt-6 w-full rounded-xl bg-[#1B873F] py-2.5 text-xs font-bold text-white hover:bg-[#156B32]"
-              >
-                Đảm nhiệm vai trò Doanh nghiệp
-              </button>
-            </div>
-
-            {/* Card 3: Doanh nghiệp Xuất khẩu / Tập đoàn */}
-            <div className="flex flex-col rounded-2xl border border-[#C6DFCD] bg-[#FAFDFB] p-6 shadow-soft">
-              <span className="text-xs font-bold uppercase tracking-wide text-[#4A6355]">
-                Xuất khẩu &amp; Chuỗi cung ứng
-              </span>
-              <div className="mt-2 flex items-baseline gap-1">
-                <span className="text-3xl font-extrabold text-[#132A1C]">4.900.000đ</span>
-                <span className="text-xs text-[#4A6355]">/ tháng</span>
-              </div>
-              <p className="mt-2 text-xs text-[#2D4739]">
-                Đáp ứng chuẩn xuất khẩu EU (EUDR), Mỹ, Nhật, Trung Quốc (PUC/PHC, GlobalG.A.P., SRP).
-              </p>
-              <ul className="mt-5 space-y-2.5 text-xs text-[#2D4739] flex-1">
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1B873F] mt-0.5" />
-                  <span><strong>Chiết khấu 35%</strong> gói kiểm nghiệm đa chỉ tiêu (MRL, Cadimi, Vàng O, EUDR)</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1B873F] mt-0.5" />
-                  <span><strong>Giảm 35%</strong> tem QR truy xuất đa ngôn ngữ (VN/EN/CN/JP) không giới hạn lô</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1B873F] mt-0.5" />
-                  <span>Chuyên gia nông học đồng hành riêng 1-1 &amp; hỗ trợ hồ sơ Mã số vùng trồng (PUC)</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1B873F] mt-0.5" />
-                  <span>Tích hợp API đồng bộ dữ liệu truy xuất vào hệ thống ERP / Hải quan</span>
-                </li>
-              </ul>
-              <a
-                href="#contact-form"
-                className="mt-6 w-full text-center rounded-xl border border-[#1B873F] bg-white py-2.5 text-xs font-bold text-[#1B873F] hover:bg-[#EFF7F0]"
-              >
-                Nhận báo giá &amp; Ưu đãi theo năm
-              </a>
-            </div>
-          </div>
-        </div>
-
-        {showDecreeModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-            <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl space-y-4">
-              <div className="flex items-start justify-between gap-2">
-                <h3 className="text-base font-bold text-[#132A1C]">
-                  Tóm tắt Nghị định 372/2026/NĐ-CP về Truy xuất nguồn gốc
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setShowDecreeModal(false)}
-                  className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+            {SUBSCRIPTION_PLANS.map((plan) => {
+              const isCurrent = currentUser?.plan === plan.id;
+              const wrongRole = Boolean(currentUser) && currentUser.role !== plan.role;
+              const isBusy = pendingPlanId === plan.id;
+              return (
+                <div
+                  key={plan.id}
+                  className={`relative flex flex-col rounded-2xl p-6 transition ${
+                    plan.featured
+                      ? 'border-2 border-[#1B873F] bg-white shadow-xl'
+                      : isCurrent
+                      ? 'border-2 border-emerald-600 bg-white shadow-soft'
+                      : 'border border-[#C6DFCD] bg-[#FAFDFB] shadow-soft'
+                  }`}
                 >
-                  Đóng
-                </button>
-              </div>
-              <ul className="list-disc pl-5 space-y-2 text-xs text-slate-700 leading-relaxed">
-                <li><strong>Hiệu lực bắt buộc từ 01/01/2027</strong> đối với nông sản chủ lực lưu thông siêu thị &amp; xuất khẩu.</li>
-                <li>Yêu cầu nhật ký canh tác điện tử có thời gian thực, thông tin vật tư, thời gian cách ly PHI và mã lô (Lot ID).</li>
-                <li>Mã QR truy xuất phải gắn định danh chống giả, liên kết được tới hồ sơ vùng trồng (PUC) và kết quả kiểm nghiệm an toàn thực phẩm (MRL/QCVN).</li>
-              </ul>
-            </div>
+                  {plan.featured && (
+                    <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#1B873F] px-3 py-0.5 text-[11px] font-bold text-white whitespace-nowrap">
+                      {plan.pill}
+                    </span>
+                  )}
+                  <div className="flex items-center justify-between gap-2 mt-1">
+                    <span className="text-xs font-bold uppercase tracking-wide text-[#1B873F]">
+                      {plan.name}
+                    </span>
+                    {isCurrent && (
+                      <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white whitespace-nowrap">
+                        ✓ Đang sử dụng
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-2 flex items-baseline gap-1.5">
+                    <span className="text-3xl font-extrabold text-[#132A1C] tabular-nums">
+                      {plan.priceLabel}
+                    </span>
+                    <span className="text-xs text-[#4A6355]">{plan.period}</span>
+                  </div>
+                  <p className="mt-2 text-xs text-[#2D4739]">{plan.description}</p>
+                  <div className="mt-3 rounded-lg bg-[#EFF7F0] px-2.5 py-1.5 text-[11px] font-semibold text-[#132A1C]">
+                    {plan.aiLabel}
+                  </div>
+                  {(plan.labDiscount > 0 || plan.qrDiscount > 0) && (
+                    <div className="mt-2 rounded-lg bg-amber-50 border border-amber-200/80 px-2.5 py-1 text-[11px] font-bold text-amber-900">
+                      Giảm {plan.labDiscount}% kiểm nghiệm · {plan.qrDiscount}% tem QR
+                    </div>
+                  )}
+                  <ul className="mt-4 space-y-2 text-xs text-[#2D4739] flex-1">
+                    {plan.features.map((feat) => (
+                      <li key={feat} className="flex items-start gap-2">
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1B873F] mt-0.5" />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <button
+                    type="button"
+                    disabled={isCurrent || wrongRole || isBusy}
+                    onClick={async () => {
+                      if (!onSelectPlan) return;
+                      setPlanMsg(null);
+                      setPendingPlanId(plan.id);
+                      const res = await onSelectPlan(plan.id);
+                      setPendingPlanId(null);
+                      if (res?.ok) {
+                        setPlanMsg({
+                          type: 'success',
+                          text: `Đã kích hoạt gói ${plan.name} (Demo).`,
+                        });
+                      } else if (res?.error) {
+                        setPlanMsg({ type: 'error', text: res.error });
+                      }
+                    }}
+                    className={`mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition ${
+                      isCurrent
+                        ? 'bg-emerald-100 text-emerald-800 cursor-default'
+                        : wrongRole
+                        ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                        : plan.featured
+                        ? 'bg-[#1B873F] text-white hover:bg-[#156B32]'
+                        : 'border border-[#1B873F] bg-white text-[#1B873F] hover:bg-[#EFF7F0]'
+                    }`}
+                  >
+                    {isBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    <span>
+                      {isCurrent
+                        ? 'Gói bạn đang sử dụng'
+                        : !currentUser
+                        ? 'Đăng nhập để mua gói'
+                        : wrongRole
+                        ? plan.role === 'farmer'
+                          ? 'Chỉ dành cho tài khoản Nông dân'
+                          : 'Chỉ dành cho tài khoản Doanh nghiệp'
+                        : plan.price === 0
+                        ? 'Chuyển về gói Cơ bản'
+                        : `Mua gói (Demo) · ${plan.priceLabel}`}
+                    </span>
+                  </button>
+                </div>
+              );
+            })}
           </div>
-        )}
+
+          {planMsg && (
+            <div
+              className={`mt-4 rounded-xl border px-4 py-2.5 text-center text-xs font-semibold ${
+                planMsg.type === 'success'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                  : 'border-rose-200 bg-rose-50 text-rose-800'
+              }`}
+            >
+              {planMsg.text}
+            </div>
+          )}
+
+          <p className="mt-5 text-center text-xs text-[#4A6355]">
+            Thanh toán đang ở chế độ Demo: bấm Mua gói sẽ kích hoạt ngay, không trừ tiền thật. AgriMentor không tự cấp chứng nhận thay tổ chức được công nhận.
+          </p>
+        </div>
       </motion.section>
 
       {/* 11. FAQ ACCORDION */}
@@ -935,6 +925,35 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
             >
               Cho phép cookie
             </button>
+          </div>
+        </div>
+      )}
+      {showDecreeModal && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={() => setShowDecreeModal(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="text-base font-bold text-[#132A1C]">
+                Tóm tắt Nghị định 372/2026/NĐ-CP về Truy xuất nguồn gốc
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowDecreeModal(false)}
+                className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              >
+                Đóng
+              </button>
+            </div>
+            <ul className="list-disc pl-5 space-y-2 text-xs text-slate-700 leading-relaxed">
+              <li><strong>Hiệu lực bắt buộc từ 01/01/2027</strong> đối với nông sản chủ lực lưu thông siêu thị &amp; xuất khẩu.</li>
+              <li>Yêu cầu nhật ký canh tác điện tử có thời gian thực, thông tin vật tư, thời gian cách ly PHI và mã lô (Lot ID).</li>
+              <li>Mã QR truy xuất phải gắn định danh chống giả, liên kết được tới hồ sơ vùng trồng (PUC) và kết quả kiểm nghiệm an toàn thực phẩm (MRL/QCVN).</li>
+            </ul>
           </div>
         </div>
       )}

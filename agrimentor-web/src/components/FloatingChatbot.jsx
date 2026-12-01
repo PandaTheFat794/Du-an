@@ -13,7 +13,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { BANNED_OR_RISKY_KEYWORDS, PILOT_CROPS } from '../data/mockData';
+import { BANNED_OR_RISKY_KEYWORDS, PILOT_CROPS, AI_BASIC_DAILY_LIMIT } from '../data/mockData';
 import {
   calculateDaysBetween,
   compressImageFile,
@@ -40,6 +40,7 @@ export default function FloatingChatbot({
   farmProfile,
   logs = [],
   onAskAi,
+  onOpenPricing,
   onLogAiSafety,
   onEscalateToExpert,
   onOpenExpertTab,
@@ -57,6 +58,8 @@ export default function FloatingChatbot({
   const chatEndRef = useRef(null);
 
   const isLoggedIn = Boolean(currentUser);
+  const isProTier = isLoggedIn && !(currentUser?.role === 'farmer' && currentUser?.plan !== 'farmer_pro');
+  const [aiQuota, setAiQuota] = useState({ remaining: AI_BASIC_DAILY_LIMIT, dailyLimit: AI_BASIC_DAILY_LIMIT });
   const selectedCrop =
     PILOT_CROPS.find((c) => c.id === farmProfile?.cropId) || PILOT_CROPS[0];
   const cropAgeDays = calculateDaysBetween(farmProfile?.plantingDate);
@@ -86,14 +89,14 @@ export default function FloatingChatbot({
     if (!setChatMessages) return;
     setChatMessages((prev) => {
       if (prev.length === 1 && prev[0]?.role === 'ai') {
-        const expectedMode = isLoggedIn ? 'pro' : 'basic-guest';
+        const expectedMode = isProTier ? 'pro' : 'basic-guest';
         if (prev[0].mode !== expectedMode) {
           return [defaultGreeting];
         }
       }
       return prev;
     });
-  }, [isLoggedIn, currentUser?.id]);
+  }, [isLoggedIn, isProTier, currentUser?.id, currentUser?.plan]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -208,6 +211,26 @@ export default function FloatingChatbot({
             ? messages.slice(-6).map((m) => ({ role: m.role, text: m.text }))
             : [],
         });
+        if (apiRes?.remaining !== null && apiRes?.remaining !== undefined) {
+          setAiQuota({
+            remaining: apiRes.remaining,
+            dailyLimit: apiRes.dailyLimit || AI_BASIC_DAILY_LIMIT,
+          });
+        }
+        if (apiRes?.limitReached) {
+          await waitMinThinking();
+          setMessages((prev) => [
+            ...prev,
+            {
+              role: 'ai',
+              text: apiRes.error,
+              source: 'Giới hạn gói Nông dân Cơ bản',
+              isRisky: false,
+              mode: 'basic-limit',
+            },
+          ]);
+          return;
+        }
         if (apiRes && apiRes.answer) {
           await waitMinThinking();
           setMessages((prev) => [
@@ -319,6 +342,7 @@ export default function FloatingChatbot({
   const getModeLabel = (mode) => {
     if (mode === 'gemini-rag') return { label: 'Chuyên gia số RAG', cls: 'bg-emerald-100 text-emerald-800' };
     if (mode === 'basic-guest') return { label: 'Chế độ Cơ bản', cls: 'bg-slate-200 text-slate-700' };
+    if (mode === 'basic-limit') return { label: 'Hết lượt Cơ bản', cls: 'bg-amber-100 text-amber-800' };
     if (mode === 'safety-guardrail') return { label: 'Cảnh báo an toàn', cls: 'bg-rose-100 text-rose-800' };
     return { label: 'Kho tri thức cục bộ', cls: 'bg-amber-100 text-amber-800' };
   };
@@ -608,6 +632,28 @@ export default function FloatingChatbot({
               </form>
 
               {notice && <p className="text-[11px] text-amber-700">{notice}</p>}
+              {isLoggedIn && currentUser?.role === 'farmer' && (
+                <div className="flex items-center justify-between text-[11px] pt-0.5">
+                  {currentUser?.plan === 'farmer_pro' ? (
+                    <span className="font-semibold text-emerald-700">
+                      ✓ AI Pro · Không giới hạn · Ưu tiên phản hồi nhanh
+                    </span>
+                  ) : (
+                    <span className="text-slate-600">
+                      Còn <strong>{aiQuota.remaining ?? AI_BASIC_DAILY_LIMIT}/{aiQuota.dailyLimit ?? AI_BASIC_DAILY_LIMIT}</strong> lượt hôm nay{' '}
+                      {onOpenPricing && (
+                        <button
+                          type="button"
+                          onClick={onOpenPricing}
+                          className="ml-1 font-bold text-[#1B873F] underline"
+                        >
+                          Nâng cấp Pro
+                        </button>
+                      )}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </motion.div>
         )}

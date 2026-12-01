@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { motion, useScroll, useSpring } from 'framer-motion';
 import { Bell, Menu, X, ShieldCheck, Sprout, LogIn, LogOut, User } from 'lucide-react';
 import { ROLE_LABELS } from '../utils/demoStore';
+import { getPlanById } from '../data/mockData';
+import { whenElementReady, scrollToAnchorWhenReady } from '../utils/scrollToAnchor';
 
 const NAV_SECTIONS = ['nang-luc', 'nghi-dinh-372', 'bang-gia', 'faq'];
 
@@ -49,20 +51,28 @@ export default function Navbar({
   }, [activeView]);
 
   const goTo = (view, anchor) => {
+    const viewChanged = view !== activeView;
     onNavigate(view);
     setMobileOpen(false);
     setActiveSection(anchor || '');
     if (anchor) {
-      setTimeout(() => {
-        document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth' });
-      }, 60);
+      scrollToAnchorWhenReady(anchor);
     } else {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       setTimeout(() => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
-      }, 60);
+      }, viewChanged ? 350 : 60);
     }
   };
+
+  const openDecree = () => {
+    goTo('landing', 'nghi-dinh-372');
+    whenElementReady('bang-gia', () => {
+      window.dispatchEvent(new CustomEvent('agrimentor:open-decree'));
+    });
+  };
+
+  const currentPlan = currentUser ? getPlanById(currentUser.plan) : null;
 
   const navItemClass = (isActive) =>
     `nav-link-underline whitespace-nowrap text-sm font-medium transition ${
@@ -123,7 +133,7 @@ export default function Navbar({
             Giải pháp
           </button>
           <button
-            onClick={() => goTo('landing', 'nghi-dinh-372')}
+            onClick={openDecree}
             className={navItemClass(activeView === 'landing' && activeSection === 'nghi-dinh-372')}
           >
             Nghị định 372
@@ -181,6 +191,11 @@ export default function Navbar({
                     ? '← Về Trang chủ'
                     : `${currentUser.fullName} (${ROLE_LABELS[currentUser.role]})`}
                 </span>
+                {currentPlan && (
+                  <span className="rounded-full bg-[#1B873F] px-2 py-0.5 text-[10px] font-bold text-white">
+                    {currentPlan.shortName}
+                  </span>
+                )}
               </button>
               <button
                 onClick={() => {
@@ -258,6 +273,12 @@ export default function Navbar({
             </button>
             <button onClick={() => goTo('landing', 'nang-luc')} className="rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50">
               Giải pháp & Năng lực
+            </button>
+            <button onClick={openDecree} className="rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50">
+              Nghị định 372
+            </button>
+            <button onClick={() => goTo('landing', 'bang-gia')} className="rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50">
+              Bảng giá
             </button>
             {currentUser && (
               <button onClick={() => goTo(currentUser.role)} className="rounded-lg px-3 py-2 text-left text-sm font-semibold text-emerald-700 bg-emerald-50">

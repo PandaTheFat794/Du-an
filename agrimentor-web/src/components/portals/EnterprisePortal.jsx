@@ -27,6 +27,7 @@ const STATUS_BADGE = {
 
 export default function EnterprisePortal({
   currentUser,
+  onOpenPricing,
   demands = [],
   onAddDemand,
   onUpdateDemand,
@@ -229,6 +230,30 @@ export default function EnterprisePortal({
             {acceptRate}% <span className="text-xs font-semibold text-slate-500">({acceptedOffersCount} chốt)</span>
           </div>
         </div>
+      </div>
+
+      {/* Plan Status Banner */}
+      <div className="rounded-2xl border border-emerald-200 bg-[#EFF7F0] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        {currentUser?.plan === 'enterprise' ? (
+          <span className="font-bold text-emerald-900">
+            ✓ Đang sử dụng gói Doanh nghiệp &amp; HTX · Giảm 25% kiểm nghiệm Mức 2 &amp; tem QR (172.500đ/10.000 tem)
+          </span>
+        ) : (
+          <>
+            <span className="text-slate-700">
+              Chưa kích hoạt gói Doanh nghiệp &amp; HTX (giảm 25% kiểm nghiệm &amp; tem QR).
+            </span>
+            {onOpenPricing && (
+              <button
+                type="button"
+                onClick={onOpenPricing}
+                className="font-bold text-[#1B873F] underline"
+              >
+                Xem bảng giá &amp; kích hoạt Demo
+              </button>
+            )}
+          </>
+        )}
       </div>
 
       {/* Sub-navigation Tabs */}

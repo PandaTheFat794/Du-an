@@ -63,6 +63,7 @@ export function registerAccount(accounts = [], payload = {}) {
     organization: String(payload.organization || '').trim(),
     region: String(payload.region || 'Địa bàn thí điểm 1').trim(),
     specialty: String(payload.specialty || '').trim(),
+    plan: role === 'farmer' ? 'farmer_basic' : 'none',
     passwordHash: hashPassword(password),
     createdAt: getOffsetIsoDate(0),
   };

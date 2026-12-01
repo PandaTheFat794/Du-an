@@ -523,8 +523,16 @@ export default function EnterprisePortal({
                           <span className="rounded bg-slate-100 px-2 py-0.5">
                             Sơ kiểm {rec.complianceScore}%
                           </span>
-                          <span className="rounded bg-slate-100 px-2 py-0.5">
-                            Mức 2: {rec.level2Status}
+                          <span
+                            className={`rounded px-2 py-0.5 ${
+                              rec.level2Status?.includes('Đạt')
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-amber-100 text-amber-900'
+                            }`}
+                          >
+                            {rec.complianceScore >= 80 && !rec.level2Status?.includes('Đạt')
+                              ? `Sẵn sàng thu mua (Đạt Mức 1) — ${rec.level2Status}`
+                              : `Mức 2: ${rec.level2Status}`}
                           </span>
                           {rec.suggestedVolume && (
                             <span className="rounded bg-slate-100 px-2 py-0.5">

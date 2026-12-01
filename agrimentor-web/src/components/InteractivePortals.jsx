@@ -235,6 +235,7 @@ export default function InteractivePortals({
         {activePortal === 'expert' && (
           <ExpertAdminPortal
             currentUser={currentUser}
+            logs={logs}
             tickets={tickets}
             onReplyTicket={onReplyTicket}
             appointments={appointments}

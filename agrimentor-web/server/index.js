@@ -121,11 +121,15 @@ const CRITERIA_META = [
   { id: 'c3', weight: 12, mandatory: true },
   { id: 'c4', weight: 12, mandatory: true },
   { id: 'c5', weight: 12, mandatory: true },
-  { id: 'c6', weight: 8, mandatory: false },
-  { id: 'c7', weight: 8, mandatory: false },
-  { id: 'c8', weight: 8, mandatory: false },
-  { id: 'c9', weight: 8, mandatory: false },
-  { id: 'c10', weight: 8, mandatory: false },
+  { id: 'c6', weight: 7, mandatory: false },
+  { id: 'c7', weight: 7, mandatory: false },
+  { id: 'c8', weight: 6, mandatory: false },
+  { id: 'c9', weight: 3, mandatory: false },
+  { id: 'c10', weight: 3, mandatory: false },
+  { id: 'c11', weight: 3, mandatory: false },
+  { id: 'c12', weight: 3, mandatory: false },
+  { id: 'c13', weight: 4, mandatory: false },
+  { id: 'c14', weight: 4, mandatory: false },
 ];
 
 function inferExpertCategory(question = '') {
@@ -191,8 +195,8 @@ function getOrCreateFarmerPlot(db, user = null) {
     'Đất phù sa đồng bằng',
     '20 – 50 triệu đ/vụ',
     0.5,
-    'tomato',
-    'VietGAP (TCVN 11892-1:2017)',
+    'rice',
+    'VietGAP (TCVN 11892-1:2026)',
     today,
     '[]',
     today
@@ -552,6 +556,7 @@ export function createApiServer({
         const savedFarmProfiles = plotRows.map((p) => ({
           id: p.id,
           farmName: p.farm_name,
+          pucCode: p.puc_code || '',
           region: p.region,
           terrain: p.terrain || 'Đất phù sa đồng bằng',
           capitalBudget: p.capital_budget || '20 – 50 triệu đ/vụ',
@@ -644,11 +649,12 @@ export function createApiServer({
           : JSON.parse(currentPlot?.checked_ids_json || '[]');
         db.prepare(`
           UPDATE farms_plots
-          SET user_id = ?, farm_name = ?, region = ?, terrain = ?, capital_budget = ?, area_ha = ?, crop_id = ?, target_standard = ?, planting_date = ?, checked_ids_json = ?, updated_at = ?
+          SET user_id = ?, farm_name = ?, puc_code = ?, region = ?, terrain = ?, capital_budget = ?, area_ha = ?, crop_id = ?, target_standard = ?, planting_date = ?, checked_ids_json = ?, updated_at = ?
           WHERE id = ?
         `).run(
           user.id,
           profile.farmName || currentPlot.farm_name,
+          String(profile.pucCode ?? currentPlot.puc_code ?? '').trim(),
           profile.region || currentPlot.region,
           profile.terrain || currentPlot.terrain || 'Đất phù sa đồng bằng',
           profile.capitalBudget || currentPlot.capital_budget || '20 – 50 triệu đ/vụ',
@@ -682,12 +688,13 @@ export function createApiServer({
         const plantingDate = String(profile.plantingDate || today).trim();
 
         db.prepare(`
-          INSERT INTO farms_plots (id, user_id, farm_name, region, terrain, capital_budget, area_ha, crop_id, target_standard, planting_date, checked_ids_json, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          INSERT INTO farms_plots (id, user_id, farm_name, puc_code, region, terrain, capital_budget, area_ha, crop_id, target_standard, planting_date, checked_ids_json, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
           plotId,
           user.id,
           farmName,
+          String(profile.pucCode || '').trim(),
           region,
           terrain,
           capitalBudget,
@@ -722,6 +729,7 @@ export function createApiServer({
         const createdProfile = {
           id: plotId,
           farmName,
+          pucCode: String(profile.pucCode || '').trim(),
           region,
           terrain,
           capitalBudget,
@@ -756,6 +764,15 @@ export function createApiServer({
         if (!body.material || !body.date || !body.type) {
           sendJson(res, 400, { error: 'Thiếu thông tin nhật ký bắt buộc.' });
           return;
+        }
+        if (body.type === 'harvest') {
+          const compliance = computeServerCompliance(db, user.id);
+          if (!compliance.phiValid) {
+            sendJson(res, 400, {
+              error: 'Chưa đủ thời gian cách ly PHI — hệ thống khóa ghi hoạt động Thu hoạch.',
+            });
+            return;
+          }
         }
         const id = `LOG-${Date.now().toString().slice(-6)}`;
         const createdAt = body.createdAt || `${body.date} 08:00`;
@@ -1073,27 +1090,29 @@ export function createApiServer({
             ? `Yêu cầu xác minh Mức 2 từ Doanh nghiệp: ${user.organization || user.fullName}`
             : '');
         db.prepare(`
-          INSERT INTO compliance_level2_requests (id, batch_code, farm_name, crop_name, partner_id, partner_name, sample_types_json, expected_date, status, result_note, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          INSERT INTO compliance_level2_requests (id, batch_code, farm_name, crop_name, partner_id, partner_name, sample_types_json, expected_date, status, result_note, created_at, sample_weight, delivery_method)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
           id,
           body.batchCode,
           body.farmName || user.fullName,
-          body.cropName || 'Cà chua / Dưa chuột',
+          body.cropName || 'Cây lúa',
           body.partnerId || 'lab1',
           body.partnerName || 'Trung tâm Kiểm nghiệm Nông sản Vùng 1',
           JSON.stringify(body.sampleTypes || ['Nông sản (dư lượng MRL)']),
           body.expectedDate || createdAt,
           'Chờ tiếp nhận',
           resultNote,
-          createdAt
+          createdAt,
+          String(body.sampleWeight || '').trim(),
+          String(body.deliveryMethod || '').trim()
         );
         sendJson(res, 201, {
           request: {
             id,
             batchCode: body.batchCode,
             farmName: body.farmName || user.fullName,
-            cropName: body.cropName || 'Cà chua / Dưa chuột',
+            cropName: body.cropName || 'Cây lúa',
             partnerId: body.partnerId || 'lab1',
             partnerName: body.partnerName || 'Trung tâm Kiểm nghiệm Nông sản Vùng 1',
             sampleTypes: body.sampleTypes || ['Nông sản (dư lượng MRL)'],
@@ -1101,6 +1120,8 @@ export function createApiServer({
             status: 'Chờ tiếp nhận',
             resultNote,
             createdAt,
+            sampleWeight: String(body.sampleWeight || '').trim(),
+            deliveryMethod: String(body.deliveryMethod || '').trim(),
           },
         });
         return;

@@ -21,6 +21,7 @@ import { ROLE_LABELS } from '../../utils/demoStore';
 
 export default function ExpertAdminPortal({
   currentUser,
+  logs = [],
   tickets,
   onReplyTicket,
   appointments,
@@ -41,6 +42,12 @@ export default function ExpertAdminPortal({
   onAddKnowledgeDoc,
 }) {
   const [replyDrafts, setReplyDrafts] = useState({});
+  const [gapProductDrafts, setGapProductDrafts] = useState({});
+  const [gapDosageDrafts, setGapDosageDrafts] = useState({});
+  const [ticketContextOpen, setTicketContextOpen] = useState({});
+  const [ticketStatusFilter, setTicketStatusFilter] = useState('all');
+  const [ticketRiskFilter, setTicketRiskFilter] = useState('all');
+  const [portalMode, setPortalMode] = useState('expert'); // expert (M4/M6) | admin (M7)
   const [adminUnlocked, setAdminUnlocked] = useState(false);
   const [passcode, setPasscode] = useState('');
   const [passcodeError, setPasscodeError] = useState('');
@@ -92,13 +99,70 @@ export default function ExpertAdminPortal({
   const totalQrScans = batches.reduce((s, b) => s + (b.scanCount || 0), 0);
   const compliantFarms = farmListings.filter((f) => f.complianceScore >= 80).length;
 
+  const GAP_MED_OPTIONS = [
+    { name: 'Chế phẩm sinh học Bt (Bacillus thuringiensis)', phi: '0–1 ngày' },
+    { name: 'Chế phẩm nấm xanh Metarhizium', phi: '0–1 ngày' },
+    { name: 'Dầu Neem sinh học', phi: '3 ngày' },
+    { name: 'Abamectin (liều chuẩn)', phi: '7 ngày' },
+    { name: 'Bẫy dính vàng IPM (không dùng thuốc)', phi: '0 ngày' },
+  ];
+
+  const filteredTickets = [...tickets]
+    .filter((t) => {
+      if (ticketStatusFilter === 'pending' && t.status === 'Đã trả lời') return false;
+      if (ticketStatusFilter === 'answered' && t.status !== 'Đã trả lời') return false;
+      if (ticketRiskFilter === 'high' && !String(t.aiConfidence || '').toLowerCase().includes('cao')) {
+        return false;
+      }
+      if (ticketRiskFilter === 'medium' && !String(t.aiConfidence || '').toLowerCase().includes('trung bình')) {
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) => (b.slaHoursLeft || 0) - (a.slaHoursLeft || 0));
+
   return (
+    <div className="space-y-4">
+      {/* Role separation switcher: Chuyên gia (M4/M6) vs Quản trị viên (M7) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/5 bg-white p-3 shadow-soft">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setPortalMode('expert')}
+            className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
+              portalMode === 'expert'
+                ? 'bg-[#1B873F] text-white'
+                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            Góc nhìn Chuyên gia nông học (M4 &amp; M6)
+          </button>
+          <button
+            type="button"
+            onClick={() => setPortalMode('admin')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
+              portalMode === 'admin'
+                ? 'bg-slate-900 text-white'
+                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <Shield className="h-3.5 w-3.5" />
+            <span>Khu vực Quản trị viên (M7 · 2FA)</span>
+          </button>
+        </div>
+        <span className="text-[11px] text-slate-500">
+          {portalMode === 'expert'
+            ? 'Chuyên gia chỉ xem & xử lý hàng đợi M4, lịch hẹn và đề xuất B2B M6.'
+            : 'Chỉ Quản trị viên đã xác thực 2FA mới mở được KPI, duyệt Mức 2 và log AI.'}
+        </span>
+      </div>
+
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      {/* Left 7 cols: Partner Expert Zone */}
-      <div className="lg:col-span-7 space-y-6">
+      {portalMode === 'expert' && (
+      <div className="lg:col-span-12 space-y-6">
         {/* M4 Ticket Queue */}
         <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-soft space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <UserCheck className="h-5 w-5 text-emerald-600" />
               <span>M4. Hàng đợi câu hỏi chuyển tiếp từ AI (SLA 24h)</span>
@@ -108,25 +172,61 @@ export default function ExpertAdminPortal({
             </span>
           </div>
 
+          {/* SLA & Status Filter Bar */}
+          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-2.5 border border-slate-200/70 text-xs">
+            <select
+              value={ticketStatusFilter}
+              onChange={(e) => setTicketStatusFilter(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold"
+            >
+              <option value="all">Tất cả trạng thái</option>
+              <option value="pending">Chờ chuyên gia</option>
+              <option value="answered">Đã trả lời</option>
+            </select>
+            <select
+              value={ticketRiskFilter}
+              onChange={(e) => setTicketRiskFilter(e.target.value)}
+              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold"
+            >
+              <option value="all">Tất cả mức rủi ro</option>
+              <option value="high">Rủi ro Cao</option>
+              <option value="medium">Rủi ro Trung bình</option>
+            </select>
+            <span className="ml-auto text-[11px] font-semibold text-slate-500">
+              Hiển thị {filteredTickets.length}/{tickets.length} phiếu (ưu tiên theo SLA)
+            </span>
+          </div>
+
           <div className="space-y-3">
-            {tickets.map((t) => (
+            {filteredTickets.map((t) => (
               <div
                 key={t.id}
-                className="rounded-xl border border-slate-200 p-4 space-y-2"
+                className="rounded-xl border border-slate-200 p-4 space-y-2.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="font-bold text-slate-900">
                     {t.id} · {t.farmer}
                   </span>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 font-bold ${
-                      t.status === 'Đã trả lời'
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-amber-100 text-amber-800'
-                    }`}
-                  >
-                    {t.status} {t.slaHoursLeft > 0 ? `(Còn ${t.slaHoursLeft}h SLA)` : ''}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTicketContextOpen((p) => ({ ...p, [t.id]: !p[t.id] }))
+                      }
+                      className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100"
+                    >
+                      {ticketContextOpen[t.id] ? 'Ẩn nhật ký & PHI' : 'Xem nhật ký & PHI hộ'}
+                    </button>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 font-bold ${
+                        t.status === 'Đã trả lời'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {t.status} {t.slaHoursLeft > 0 ? `(Còn ${t.slaHoursLeft}h SLA)` : ''}
+                    </span>
+                  </div>
                 </div>
                 <div className="text-xs text-teal-700 font-semibold">
                   {t.crop} · {t.aiConfidence}
@@ -138,6 +238,19 @@ export default function ExpertAdminPortal({
                     alt="Ảnh cây trồng nông dân gửi"
                     className="h-28 w-40 rounded-xl border border-slate-200 object-cover"
                   />
+                )}
+                {ticketContextOpen[t.id] && (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs space-y-1.5">
+                    <div className="font-bold text-slate-800">
+                      Nhật ký phun/bón gần nhất (đối chiếu trước khi kê đơn):
+                    </div>
+                    {logs.slice(0, 3).map((l) => (
+                      <div key={l.id} className="text-slate-600">
+                        • <strong>{l.date}</strong> [{l.type}]: {l.material}{' '}
+                        {l.phiDays > 0 ? `(PHI ${l.phiDays} ngày)` : ''}
+                      </div>
+                    ))}
+                  </div>
                 )}
 
                 {t.reply ? (
@@ -158,33 +271,69 @@ export default function ExpertAdminPortal({
                       e.preventDefault();
                       const text = (replyDrafts[t.id] || '').trim();
                       if (!text) return;
+                      const chosenMed = gapProductDrafts[t.id] || '';
+                      const dosage = (gapDosageDrafts[t.id] || '').trim();
                       const expertLabel = currentUser?.fullName
                         ? `${currentUser.fullName}${currentUser.specialty ? ` (${currentUser.specialty})` : ''}: `
                         : '';
-                      onReplyTicket(t.id, `${expertLabel}${text}`);
+                      const gapParts = [
+                        chosenMed ? `Khuyến nghị: ${chosenMed}` : '',
+                        dosage ? `Liều lượng/cách phun: ${dosage}` : '',
+                        text,
+                      ]
+                        .filter(Boolean)
+                        .join(' | ');
+                      onReplyTicket(t.id, `${expertLabel}${gapParts}`);
                       setReplyDrafts((prev) => ({ ...prev, [t.id]: '' }));
                     }}
-                    className="flex gap-2 pt-1"
+                    className="space-y-2 rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3 pt-2.5"
                   >
-                    <input
-                      type="text"
-                      value={replyDrafts[t.id] || ''}
-                      onChange={(e) =>
-                        setReplyDrafts((prev) => ({
-                          ...prev,
-                          [t.id]: e.target.value,
-                        }))
-                      }
-                      placeholder="Nhập hướng dẫn chuyên môn để phản hồi nông dân..."
-                      aria-label={`Phản hồi câu hỏi ${t.id}`}
-                      className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      className="shrink-0 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800"
-                    >
-                      Gửi trả lời
-                    </button>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                      <select
+                        value={gapProductDrafts[t.id] || ''}
+                        onChange={(e) =>
+                          setGapProductDrafts((p) => ({ ...p, [t.id]: e.target.value }))
+                        }
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium"
+                      >
+                        <option value="">-- Chọn thuốc/chế phẩm chuẩn GAP (tùy chọn) --</option>
+                        {GAP_MED_OPTIONS.map((m) => (
+                          <option key={m.name} value={`${m.name} (PHI ${m.phi})`}>
+                            {m.name} · PHI {m.phi}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="text"
+                        value={gapDosageDrafts[t.id] || ''}
+                        onChange={(e) =>
+                          setGapDosageDrafts((p) => ({ ...p, [t.id]: e.target.value }))
+                        }
+                        placeholder="Liều lượng & cách phun (vd: 20ml/16L lúc chiều mát)"
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5"
+                      />
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={replyDrafts[t.id] || ''}
+                        onChange={(e) =>
+                          setReplyDrafts((prev) => ({
+                            ...prev,
+                            [t.id]: e.target.value,
+                          }))
+                        }
+                        placeholder="Lời khuyên kỹ thuật chuẩn GAP cho nông dân..."
+                        aria-label={`Phản hồi câu hỏi ${t.id}`}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        className="shrink-0 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800"
+                      >
+                        Gửi phản hồi GAP
+                      </button>
+                    </div>
                   </form>
                 )}
               </div>
@@ -401,9 +550,11 @@ export default function ExpertAdminPortal({
           )}
         </div>
       </div>
+      )}
 
-      {/* Right 5 cols: Admin 2FA Gate + KPI + Level 2 Queue + AI Safety Log */}
-      <div className="lg:col-span-5 space-y-6">
+      {/* Admin 2FA Gate + KPI + Level 2 Queue + AI Safety Log */}
+      {portalMode === 'admin' && (
+      <div className="lg:col-span-12 space-y-6">
         <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-soft space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -721,6 +872,8 @@ export default function ExpertAdminPortal({
           )}
         </div>
       </div>
+      )}
+    </div>
     </div>
   );
 }

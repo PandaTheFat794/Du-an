@@ -964,6 +964,8 @@ export function NotificationSlideDrawer({
   onNavigateTarget,
 }) {
   const [filter, setFilter] = useState('all'); // all | unread
+  const [showMiniCal, setShowMiniCal] = useState(true);
+  const clock = useRealtimeClock(Boolean(isOpen && currentUser));
 
   useEffect(() => {
     if (!isOpen || !currentUser) return;
@@ -1093,7 +1095,10 @@ export function NotificationSlideDrawer({
                 <div>
                   <h2 className="text-sm font-bold">{summary.headerTitle}</h2>
                   <p className="text-[11px] text-emerald-50/90">
-                    {summary.headerSubtitle}
+                    {summary.headerSubtitle} · {clock.dateLabel} ·{' '}
+                    <span className="font-mono font-bold text-white tabular-nums">
+                      {clock.timeLabel}
+                    </span>
                   </p>
                 </div>
               </div>
@@ -1146,6 +1151,68 @@ export function NotificationSlideDrawer({
 
             {/* Feed list */}
             <div className="flex-1 overflow-y-auto p-3 space-y-4">
+              {summary.role === 'farmer' && (
+                <div className="rounded-xl border border-emerald-200 bg-[#EFF7F0]/75 p-3 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-full bg-[#1B873F] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                          Ngày thứ {summary.cropAgeDays}
+                        </span>
+                        <span className="text-[11px] font-bold text-[#132A1C]">
+                          {summary.currentStage.stage.split(':')[0]}
+                        </span>
+                      </div>
+                      <div className="text-xs font-bold text-[#132A1C]">
+                        {summary.currentStage.stage.split(': ')[1] || summary.currentStage.stage}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowMiniCal((v) => !v)}
+                      className="shrink-0 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-bold text-[#1B873F] hover:bg-emerald-50"
+                    >
+                      {showMiniCal ? 'Ẩn lịch' : 'Hiện lịch'}
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-[11px]">
+                    <div className="rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5">
+                      <div className="text-[10px] font-semibold text-slate-500">
+                        Thời gian thực
+                      </div>
+                      <div className="font-mono font-extrabold text-[#1B873F] tabular-nums">
+                        {clock.timeLabel} · {clock.dateLabel.split(', ')[1]}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5">
+                      <div className="text-[10px] font-semibold text-amber-800">
+                        {summary.nextStage
+                          ? `Sang ${summary.nextStage.stage.split(':')[0]}`
+                          : 'Hết ngày hôm nay'}
+                      </div>
+                      <div className="font-mono font-extrabold text-amber-900 tabular-nums">
+                        {summary.nextStage
+                          ? getStageCountdown(
+                              clock.now,
+                              farmProfile?.plantingDate,
+                              summary.nextStage.dayStart
+                            )?.label || `${summary.daysToNextStage} ngày`
+                          : clock.remainingTodayLabel}
+                      </div>
+                    </div>
+                  </div>
+
+                  {showMiniCal && (
+                    <MiniFarmingCalendar
+                      plantingDate={farmProfile?.plantingDate}
+                      logs={logs}
+                      compact
+                    />
+                  )}
+                </div>
+              )}
+
               {visibleItems.length === 0 ? (
                 <div className="py-12 text-center space-y-2 text-slate-500">
                   <ShieldCheck className="mx-auto h-8 w-8 text-emerald-500" />

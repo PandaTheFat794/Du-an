@@ -545,6 +545,8 @@ export const EXPERT_CATEGORIES = [
   'Đất – Phân bón',
   'Sau thu hoạch',
   'Tiêu chuẩn chất lượng',
+  'Truy xuất nguồn gốc & Mã số vùng trồng (PUC)',
+  'Kết nối thu mua & Hợp đồng B2B',
 ];
 
 export const INSPECTION_PARTNERS = [
@@ -1047,13 +1049,13 @@ export const INITIAL_LEVEL2_REQUESTS = [
     id: 'KD-201',
     batchCode: 'AM-TOM-2026-089',
     farmName: 'HTX Thí điểm Địa bàn 1',
-    cropName: 'Cà chua / Dưa chuột',
+    cropName: 'Cây lúa',
     partnerId: 'lab1',
     partnerName: 'Trung tâm Kiểm nghiệm Nông sản Vùng 1',
-    sampleTypes: ['Nông sản (dư lượng MRL)', 'Nước tưới (QCVN 08-MT)'],
+    sampleTypes: ['Nông sản (dư lượng MRL)', 'Nước tưới (QCVN 03/08:2023/BTNMT)'],
     expectedDate: getOffsetIsoDate(-1),
-    status: 'Đạt chuẩn MRL',
-    resultNote: 'Không phát hiện dư lượng thuốc BVTV vượt ngưỡng MRL theo TCVN 11892-1:2026.',
+    status: 'Chờ lấy mẫu',
+    resultNote: 'Đang chờ lấy mẫu kiểm nghiệm MRL & nước tưới QCVN 03/08:2023/BTNMT tại hiện trường.',
     createdAt: getOffsetIsoDate(4),
   },
 ];

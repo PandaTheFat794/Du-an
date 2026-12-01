@@ -514,7 +514,7 @@ export function seedDatabase(db, forceReset = false) {
   db.prepare(`
     INSERT INTO compliance_level2_requests (id, batch_code, farm_name, crop_name, partner_id, partner_name, sample_types_json, expected_date, status, result_note, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run('KD-201', 'AM-TOM-2026-089', 'HTX Thí điểm Địa bàn 1', 'Cây lúa', 'lab1', 'Trung tâm Kiểm nghiệm Nông sản Vùng 1', JSON.stringify(['Nông sản (dư lượng MRL)', 'Nước tưới (QCVN 08-MT)']), getOffsetIsoDate(-1), 'Đạt chuẩn MRL', 'Không phát hiện dư lượng thuốc BVTV vượt ngưỡng MRL theo TCVN 11892-1:2017.', getOffsetIsoDate(4));
+  `).run('KD-201', 'AM-TOM-2026-089', 'HTX Thí điểm Địa bàn 1', 'Cây lúa', 'lab1', 'Trung tâm Kiểm nghiệm Nông sản Vùng 1', JSON.stringify(['Nông sản (dư lượng MRL)', 'Nước tưới (QCVN 08-MT)']), getOffsetIsoDate(-1), 'Chờ lấy mẫu', 'Đang chờ lấy mẫu kiểm nghiệm MRL & nước tưới QCVN 03/08:2023/BTNMT tại hiện trường.', getOffsetIsoDate(4));
 
   const insertAiLog = db.prepare(`
     INSERT INTO ai_conversations (id, crop, question, ai_response, risk_level, source, status, timestamp)

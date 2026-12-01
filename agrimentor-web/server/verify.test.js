@@ -561,7 +561,7 @@ test('8. Multi-farmer isolation: separate plots, terrain/budget/plantingDate & l
   // Demo farmer (ACC-FARM-01) must remain untouched
   const demoToken = await loginAs('nongdan@agrimentor.vn');
   const demoBoot = await reqJson('/api/bootstrap', { token: demoToken });
-  assert.equal(demoBoot.data.farmProfile.cropId, 'tomato');
+  assert.equal(demoBoot.data.farmProfile.cropId, 'rice');
   assert.equal(
     demoBoot.data.logs.some((l) => l.material === 'Tưới nước sạch hộ mới'),
     false

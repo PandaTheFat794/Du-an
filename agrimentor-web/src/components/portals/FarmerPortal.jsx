@@ -123,8 +123,13 @@ export default function FarmerPortal({
   const isDuplicateProfileName =
     Boolean(normalizedFarmName) &&
     savedFarmProfiles.some(
-      (p) => String(p.farmName || '').trim().toLowerCase() === normalizedFarmName
+      (p) =>
+        p.id !== farmProfile.id &&
+        String(p.farmName || '').trim().toLowerCase() === normalizedFarmName
     );
+  const [selectedLogFarmId, setSelectedLogFarmId] = useState(
+    farmProfile.id || savedFarmProfiles[0]?.id || ''
+  );
   const [showCalendar, setShowCalendar] = useState(false);
   const clock = useRealtimeClock(subTab === 'ai');
   const chatFileRef = useRef(null);
@@ -510,6 +515,7 @@ export default function FarmerPortal({
       .join(' — ');
 
     const payload = {
+      farmId: selectedLogFarmId || farmProfile.id || null,
       date: logForm.date,
       type: logForm.type,
       material: logForm.material.trim(),
@@ -1513,6 +1519,53 @@ export default function FarmerPortal({
 
       {/* TAB 2: M3 FARMING LOGS */}
       {subTab === 'logs' && (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-soft flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-extrabold uppercase tracking-wide text-[#1B873F]">
+                Hồ sơ vườn trồng đang ghi nhật ký
+              </p>
+              <p className="text-[11px] text-slate-500">
+                Mỗi hồ sơ có sổ nhật ký riêng biệt. Bắt buộc có hồ sơ trước khi ghi nhật ký.
+              </p>
+            </div>
+            {savedFarmProfiles.length > 0 ? (
+              <select
+                value={selectedLogFarmId}
+                onChange={(e) => setSelectedLogFarmId(e.target.value)}
+                className="rounded-xl border border-emerald-200 bg-[#EFF7F0] px-3 py-2 text-xs font-bold text-[#132A1C]"
+              >
+                {savedFarmProfiles.map((p) => {
+                  const cropLabel =
+                    PILOT_CROPS.find((c) => c.id === p.cropId)?.name || p.cropId;
+                  return (
+                    <option key={p.id} value={p.id}>
+                      {p.farmName} — {cropLabel}
+                    </option>
+                  );
+                })}
+              </select>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSubTab('ai')}
+                className="rounded-xl bg-amber-500 px-3 py-2 text-xs font-bold text-white hover:bg-amber-600"
+              >
+                Chưa có hồ sơ — Tạo hồ sơ ở M2 ngay
+              </button>
+            )}
+          </div>
+
+          {savedFarmProfiles.length === 0 ? (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center space-y-2">
+              <p className="text-sm font-bold text-amber-900">
+                Bạn cần tạo ít nhất 1 hồ sơ vườn trồng trước khi ghi nhật ký M3.
+              </p>
+              <p className="text-xs text-amber-800">
+                Hãy vào mục 1 (Hỏi AI &amp; Lộ trình) → M2. Hồ sơ vườn trồng để tạo và lưu hồ sơ.
+              </p>
+            </div>
+          ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className="lg:col-span-5 space-y-4">
             {/* One-tap quick diary logging for farmers in the field */}
@@ -1826,7 +1879,12 @@ export default function FarmerPortal({
 
           {/* Log List + PHI auto status + Export */}
           {(() => {
-            const filteredLogs = logs.filter((item) => {
+            const profileLogs = logs.filter(
+              (item) =>
+                item.farmId === selectedLogFarmId ||
+                (!item.farmId && selectedLogFarmId === savedFarmProfiles[0]?.id)
+            );
+            const filteredLogs = profileLogs.filter((item) => {
               if (logTypeFilter !== 'all' && item.type !== logTypeFilter) return false;
               if (logDateFrom && item.date < logDateFrom) return false;
               if (logDateTo && item.date > logDateTo) return false;
@@ -1843,7 +1901,7 @@ export default function FarmerPortal({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-base font-bold text-slate-900">
-                    Sổ nhật ký vùng trồng ({filteredLogs.length}/{logs.length} bản ghi)
+                    Sổ nhật ký vùng trồng ({filteredLogs.length}/{profileLogs.length} bản ghi)
                   </h2>
                   <p className="text-xs text-slate-500">{farmProfile.farmName}</p>
                 </div>
@@ -2051,6 +2109,8 @@ export default function FarmerPortal({
           </div>
             );
           })()}
+        </div>
+          )}
         </div>
       )}
 

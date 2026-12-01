@@ -68,6 +68,7 @@ export function createDatabase(dbPath = DEFAULT_DB_PATH) {
     CREATE TABLE IF NOT EXISTS farming_logs (
       id TEXT PRIMARY KEY,
       user_id TEXT,
+      farm_id TEXT,
       date TEXT NOT NULL,
       type TEXT NOT NULL,
       material TEXT NOT NULL,
@@ -354,8 +355,8 @@ export function seedDatabase(db, forceReset = false) {
     'Hộ nông dân Thí điểm #01 — HTX Địa bàn 1',
     'Địa bàn thí điểm 1',
     0.5,
-    'tomato',
-    'VietGAP (TCVN 11892-1:2017)',
+    'rice',
+    'VietGAP (TCVN 11892-1:2026)',
     getOffsetIsoDate(42),
     JSON.stringify(['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8']),
     getOffsetIsoDate(0)

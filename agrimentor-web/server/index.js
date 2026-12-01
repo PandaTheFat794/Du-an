@@ -723,11 +723,12 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
         const id = `LOG-${Date.now().toString().slice(-6)}`;
         const createdAt = body.createdAt || `${body.date} 08:00`;
         db.prepare(`
-          INSERT INTO farming_logs (id, user_id, date, type, material, phi_days, note, image_data_url, warning, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          INSERT INTO farming_logs (id, user_id, farm_id, date, type, material, phi_days, note, image_data_url, warning, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
           id,
           user.id,
+          body.farmId || null,
           body.date,
           body.type,
           String(body.material).trim(),
@@ -740,6 +741,7 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
         sendJson(res, 201, {
           log: {
             id,
+            farmId: body.farmId || null,
             date: body.date,
             type: body.type,
             material: String(body.material).trim(),

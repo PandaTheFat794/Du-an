@@ -208,18 +208,17 @@ export default function App() {
       setIsNotificationOpen(false);
       return;
     }
-    const todayIso = getOffsetIsoDate(0);
     const seenKey = `agrimentor_daily_popup_seen_${currentUser.id}`;
     try {
-      const alreadySeenToday = window.localStorage.getItem(seenKey) === todayIso;
-      if (alreadySeenToday) {
+      const alreadySeen = window.sessionStorage.getItem(seenKey) === '1';
+      if (alreadySeen) {
         setShowDailyPopup(false);
       } else {
-        window.localStorage.setItem(seenKey, todayIso);
+        window.sessionStorage.setItem(seenKey, '1');
         setShowDailyPopup(true);
       }
     } catch {
-      setShowDailyPopup(false);
+      setShowDailyPopup(true);
     }
   }, [currentUser?.id]);
 
@@ -387,11 +386,19 @@ export default function App() {
 
   const handleLogout = (nextRole) => {
     const prevName = currentUser?.fullName;
+    const prevId = currentUser?.id;
     setAuthToken('');
     setAdminPasscode('');
     setCurrentUser(null);
     setIsNotificationOpen(false);
     setShowDailyPopup(false);
+    if (prevId) {
+      try {
+        window.sessionStorage.removeItem(`agrimentor_daily_popup_seen_${prevId}`);
+      } catch {
+        // Bỏ qua nếu sessionStorage bị chặn
+      }
+    }
     if (nextRole && PORTAL_VIEWS.includes(nextRole)) {
       openAuthView('login', nextRole);
     } else {
@@ -1111,12 +1118,9 @@ export default function App() {
     setShowDailyPopup(false);
     if (!currentUser?.id) return;
     try {
-      window.localStorage.setItem(
-        `agrimentor_daily_popup_seen_${currentUser.id}`,
-        getOffsetIsoDate(0)
-      );
+      window.sessionStorage.setItem(`agrimentor_daily_popup_seen_${currentUser.id}`, '1');
     } catch {
-      // Bỏ qua nếu localStorage bị chặn
+      // Bỏ qua nếu sessionStorage bị chặn
     }
   };
 

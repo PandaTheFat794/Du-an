@@ -44,6 +44,184 @@ export function getTodayVietnameseLabel() {
   return `${weekday}, ${dd}/${mm}/${yyyy}`;
 }
 
+function pad2(n) {
+  return String(Math.max(0, Math.floor(n))).padStart(2, '0');
+}
+
+export function useRealtimeClock(enabled = true) {
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    if (!enabled) return;
+    setNow(new Date());
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, [enabled]);
+
+  const weekday = WEEKDAYS_VI[now.getDay()];
+  const dd = pad2(now.getDate());
+  const mm = pad2(now.getMonth() + 1);
+  const yyyy = now.getFullYear();
+  const hh = pad2(now.getHours());
+  const min = pad2(now.getMinutes());
+  const ss = pad2(now.getSeconds());
+
+  const endOfDay = new Date(now);
+  endOfDay.setHours(23, 59, 59, 999);
+  const diffDaySec = Math.max(0, Math.floor((endOfDay.getTime() - now.getTime()) / 1000));
+  const remH = pad2(diffDaySec / 3600);
+  const remM = pad2((diffDaySec % 3600) / 60);
+  const remS = pad2(diffDaySec % 60);
+
+  return {
+    now,
+    dateLabel: `${weekday}, ${dd}/${mm}/${yyyy}`,
+    timeLabel: `${hh}:${min}:${ss}`,
+    remainingTodayLabel: `${remH}:${remM}:${remS}`,
+  };
+}
+
+export function getStageCountdown(now, plantingDate, targetDay) {
+  if (!plantingDate || targetDay == null) return null;
+  const parts = String(plantingDate).split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+  const target = new Date(parts[0], parts[1] - 1, parts[2] + Number(targetDay), 0, 0, 0, 0);
+  const diffSec = Math.max(0, Math.floor((target.getTime() - now.getTime()) / 1000));
+  const days = Math.floor(diffSec / 86400);
+  const hrs = pad2((diffSec % 86400) / 3600);
+  const mins = pad2((diffSec % 3600) / 60);
+  const secs = pad2(diffDaySecRem(diffSec));
+  return {
+    days,
+    clock: `${hrs}:${mins}:${secs}`,
+    label: `${days} ngày ${hrs}:${mins}:${secs}`,
+  };
+}
+
+function diffDaySecRem(diffSec) {
+  return diffSec % 60;
+}
+
+export function MiniFarmingCalendar({ plantingDate, logs = [], compact = false }) {
+  const [viewDate, setViewDate] = useState(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
+
+  const todayIso = getOffsetIsoDate(0);
+  const logDates = new Set(logs.map((l) => l.date).filter(Boolean));
+  const year = viewDate.getFullYear();
+  const month = viewDate.getMonth();
+  const firstDay = new Date(year, month, 1);
+  const startOffset = (firstDay.getDay() + 6) % 7;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  const cells = [];
+  for (let i = 0; i < startOffset; i++) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${year}-${pad2(month + 1)}-${pad2(d)}`;
+    cells.push({ day: d, iso });
+  }
+
+  return (
+    <div className="rounded-xl border border-emerald-200 bg-white p-3 space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-extrabold text-[#132A1C]">
+          Lịch tháng {pad2(month + 1)}/{year}
+        </span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setViewDate(new Date(year, month - 1, 1))}
+            aria-label="Tháng trước"
+            className="rounded-md border border-slate-200 px-2 py-0.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const d = new Date();
+              setViewDate(new Date(d.getFullYear(), d.getMonth(), 1));
+            }}
+            className="rounded-md border border-emerald-200 bg-[#EFF7F0] px-2 py-0.5 text-[11px] font-bold text-[#1B873F] hover:bg-emerald-100"
+          >
+            Hôm nay
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewDate(new Date(year, month + 1, 1))}
+            aria-label="Tháng sau"
+            className="rounded-md border border-slate-200 px-2 py-0.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
+          >
+            ›
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-500">
+        {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((w) => (
+          <div key={w}>{w}</div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-7 gap-1 text-center">
+        {cells.map((cell, idx) => {
+          if (!cell) return <div key={`empty-${idx}`} />;
+          const isToday = cell.iso === todayIso;
+          const isPlanting = cell.iso === plantingDate;
+          const hasLog = logDates.has(cell.iso);
+          return (
+            <div
+              key={cell.iso}
+              title={[
+                formatViDate(cell.iso),
+                isToday ? 'Hôm nay' : '',
+                isPlanting ? 'Ngày xuống giống' : '',
+                hasLog ? 'Có nhật ký canh tác' : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              className={`relative flex flex-col items-center justify-center rounded-lg ${
+                compact ? 'h-7 text-[11px]' : 'h-8 text-xs'
+              } font-semibold transition ${
+                isToday
+                  ? 'bg-[#1B873F] text-white font-extrabold shadow-sm'
+                  : isPlanting
+                    ? 'border border-amber-400 bg-amber-50 text-amber-900 font-bold'
+                    : hasLog
+                      ? 'bg-emerald-50 text-emerald-900'
+                      : 'text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <span>{cell.day}</span>
+              {hasLog && (
+                <span
+                  className={`h-1 w-1 rounded-full ${
+                    isToday ? 'bg-white' : 'bg-[#1B873F]'
+                  }`}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3 pt-0.5 text-[10px] text-slate-600">
+        <span className="inline-flex items-center gap-1">
+          <span className="h-2.5 w-2.5 rounded bg-[#1B873F]" /> Hôm nay
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="h-2.5 w-2.5 rounded border border-amber-400 bg-amber-100" /> Xuống giống
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="h-2 w-2 rounded-full bg-[#1B873F]" /> Đã ghi nhật ký
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export function buildDailyNotifications({
   currentUser = null,
   farmProfile,
@@ -459,6 +637,8 @@ export function DailyDiaryPopup({
   onGoToPortal,
   onOpenSlideFeed,
 }) {
+  const clock = useRealtimeClock(Boolean(isOpen && currentUser));
+
   useEffect(() => {
     if (!isOpen || !currentUser) return;
     const onKeyDown = (e) => {
@@ -502,7 +682,7 @@ export function DailyDiaryPopup({
             exit={{ opacity: 0, scale: 0.96, y: 10 }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-2xl"
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-emerald-200 bg-white shadow-2xl"
           >
             {/* Header */}
             <div className="flex items-start justify-between gap-3 bg-[#1B873F] px-5 py-4 text-white">
@@ -521,7 +701,7 @@ export function DailyDiaryPopup({
                     {summary.popupTitle}
                   </h2>
                   <p className="text-xs text-emerald-50/90">
-                    {summary.popupSubtitle}
+                    {clock.dateLabel} · <span className="font-mono font-bold text-white">{clock.timeLabel}</span>
                   </p>
                 </div>
               </div>
@@ -537,7 +717,32 @@ export function DailyDiaryPopup({
 
             {/* Body by role */}
             {summary.role === 'farmer' ? (
-              <div className="p-5 space-y-4">
+              <div className="p-5 space-y-3.5">
+                {/* Real-time clock & countdown strip */}
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-xl border border-emerald-200 bg-white px-3 py-2">
+                    <div className="text-[10px] font-bold uppercase text-slate-500">
+                      Thời gian thực · Ngày thứ {summary.cropAgeDays}
+                    </div>
+                    <div className="font-mono text-sm font-extrabold text-[#1B873F] tabular-nums">
+                      {clock.timeLabel} · {clock.dateLabel.split(', ')[1]}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2">
+                    <div className="text-[10px] font-bold uppercase text-amber-800">
+                      {summary.nextStage
+                        ? `Đếm ngược sang ${summary.nextStage.stage.split(':')[0]}`
+                        : 'Đếm ngược hết ngày hôm nay'}
+                    </div>
+                    <div className="font-mono text-sm font-extrabold text-amber-900 tabular-nums">
+                      {summary.nextStage
+                        ? getStageCountdown(clock.now, farmProfile?.plantingDate, summary.nextStage.dayStart)?.label ||
+                          `${summary.daysToNextStage} ngày`
+                        : clock.remainingTodayLabel}
+                    </div>
+                  </div>
+                </div>
+
                 <div className="rounded-xl border border-emerald-200 bg-[#EFF7F0] p-3.5 space-y-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1B873F]">
@@ -559,6 +764,12 @@ export function DailyDiaryPopup({
                     <strong>Cần làm tiếp theo:</strong> {summary.currentStage.action}
                   </div>
                 </div>
+
+                <MiniFarmingCalendar
+                  plantingDate={farmProfile?.plantingDate}
+                  logs={logs}
+                  compact
+                />
 
                 <div
                   className={`flex items-start gap-2.5 rounded-xl border p-3 text-xs ${

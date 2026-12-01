@@ -155,8 +155,55 @@ function calculateDaysBetweenIso(isoDateStr) {
   return Math.max(0, Math.floor((ref.getTime() - target.getTime()) / 86400000));
 }
 
-function computeServerCompliance(db) {
-  const plot = db.prepare('SELECT checked_ids_json FROM farms_plots WHERE id = ?').get('PLOT-01');
+function getFarmerLogs(db, userId = null) {
+  if (userId && userId !== 'ACC-FARM-01') {
+    return db
+      .prepare('SELECT * FROM farming_logs WHERE user_id = ? ORDER BY date DESC, rowid DESC')
+      .all(userId);
+  }
+  return db
+    .prepare("SELECT * FROM farming_logs WHERE user_id = 'ACC-FARM-01' OR user_id IS NULL ORDER BY date DESC, rowid DESC")
+    .all();
+}
+
+function getOrCreateFarmerPlot(db, user = null) {
+  if (!user || user.role !== 'farmer') {
+    return db.prepare('SELECT * FROM farms_plots WHERE id = ?').get('PLOT-01');
+  }
+  if (user.id === 'ACC-FARM-01') {
+    return db.prepare('SELECT * FROM farms_plots WHERE id = ?').get('PLOT-01');
+  }
+  const existing = db.prepare('SELECT * FROM farms_plots WHERE user_id = ? LIMIT 1').get(user.id);
+  if (existing) return existing;
+
+  const plotId = `PLOT-${user.id}`;
+  const farmName = user.organization ? `${user.fullName} — ${user.organization}` : user.fullName;
+  const today = getTodayIso();
+  db.prepare(`
+    INSERT INTO farms_plots (id, user_id, farm_name, region, terrain, capital_budget, area_ha, crop_id, target_standard, planting_date, checked_ids_json, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    plotId,
+    user.id,
+    farmName,
+    user.region || 'Đồng bằng sông Hồng',
+    'Đất phù sa đồng bằng',
+    '20 – 50 triệu đ/vụ',
+    0.5,
+    'tomato',
+    'VietGAP (TCVN 11892-1:2017)',
+    today,
+    '[]',
+    today
+  );
+  return db.prepare('SELECT * FROM farms_plots WHERE id = ?').get(plotId);
+}
+
+function computeServerCompliance(db, userId = null) {
+  const plot = userId
+    ? db.prepare('SELECT checked_ids_json FROM farms_plots WHERE user_id = ? LIMIT 1').get(userId) ||
+      db.prepare('SELECT checked_ids_json FROM farms_plots WHERE id = ?').get('PLOT-01')
+    : db.prepare('SELECT checked_ids_json FROM farms_plots WHERE id = ?').get('PLOT-01');
   const checkedIds = plot ? JSON.parse(plot.checked_ids_json || '[]') : [];
   const mandatoryFailed = CRITERIA_META.filter((c) => c.mandatory && !checkedIds.includes(c.id));
   const totalScore = CRITERIA_META.reduce(
@@ -164,7 +211,7 @@ function computeServerCompliance(db) {
     0
   );
 
-  const logs = db.prepare('SELECT type, date, phi_days, warning FROM farming_logs ORDER BY date DESC, rowid DESC').all();
+  const logs = getFarmerLogs(db, userId);
   const hasRiskyLog = logs.some((l) => Boolean(l.warning));
   const latestSpray = logs.find((l) => l.type === 'pesticide' && l.date);
   let phiValid = true;
@@ -270,13 +317,11 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(id, role, fullName, identifier, organization, region, specialty, hashPassword(password), createdAt);
 
+        const user = toUserDto(db.prepare('SELECT * FROM users WHERE id = ?').get(id));
         if (role === 'farmer') {
-          const farmName = organization ? `${fullName} — ${organization}` : fullName;
-          db.prepare('UPDATE farms_plots SET user_id = ?, farm_name = ?, region = ?, updated_at = ? WHERE id = ?')
-            .run(id, farmName, region, createdAt, 'PLOT-01');
+          getOrCreateFarmerPlot(db, user);
         }
 
-        const user = toUserDto(db.prepare('SELECT * FROM users WHERE id = ?').get(id));
         const token = signToken({ sub: user.id, role: user.role });
         sendJson(res, 201, { user, token });
         return;
@@ -292,12 +337,10 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
           sendJson(res, 401, { error: 'Email/SĐT hoặc mật khẩu không chính xác.' });
           return;
         }
-        if (row.role === 'farmer') {
-          const farmName = row.organization ? `${row.full_name} — ${row.organization}` : row.full_name;
-          db.prepare('UPDATE farms_plots SET user_id = ?, farm_name = ?, region = ? WHERE id = ?')
-            .run(row.id, farmName, row.region || 'Địa bàn thí điểm 1', 'PLOT-01');
-        }
         const user = toUserDto(row);
+        if (row.role === 'farmer') {
+          getOrCreateFarmerPlot(db, user);
+        }
         const token = signToken({ sub: user.id, role: user.role });
         sendJson(res, 200, { user, token });
         return;
@@ -313,8 +356,9 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
 
       // 5. Bootstrap snapshot from SQLite
       if (req.method === 'GET' && pathname === '/api/bootstrap') {
-        const plot = db.prepare('SELECT * FROM farms_plots WHERE id = ?').get('PLOT-01');
-        const logs = db.prepare('SELECT * FROM farming_logs ORDER BY date DESC, rowid DESC').all().map((r) => ({
+        const authUser = getOptionalAuthUser(req);
+        const plot = getOrCreateFarmerPlot(db, authUser);
+        const logs = getFarmerLogs(db, authUser?.role === 'farmer' ? authUser.id : 'ACC-FARM-01').map((r) => ({
           id: r.id,
           date: r.date,
           type: r.type,
@@ -466,6 +510,8 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
             ? {
                 farmName: plot.farm_name,
                 region: plot.region,
+                terrain: plot.terrain || 'Đất phù sa đồng bằng',
+                capitalBudget: plot.capital_budget || '20 – 50 triệu đ/vụ',
                 areaHa: plot.area_ha,
                 cropId: plot.crop_id,
                 targetStandard: plot.target_standard,
@@ -533,26 +579,28 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
         const user = requireAuth(req, res, ['farmer']);
         if (!user) return;
         const body = await readJsonBody(req);
-        const currentPlot = db.prepare('SELECT * FROM farms_plots WHERE id = ?').get('PLOT-01');
+        const currentPlot = getOrCreateFarmerPlot(db, user);
         const profile = body.farmProfile || {};
         const checkedIds = Array.isArray(body.checkedIds)
           ? body.checkedIds
           : JSON.parse(currentPlot?.checked_ids_json || '[]');
         db.prepare(`
           UPDATE farms_plots
-          SET user_id = ?, farm_name = ?, region = ?, area_ha = ?, crop_id = ?, target_standard = ?, planting_date = ?, checked_ids_json = ?, updated_at = ?
+          SET user_id = ?, farm_name = ?, region = ?, terrain = ?, capital_budget = ?, area_ha = ?, crop_id = ?, target_standard = ?, planting_date = ?, checked_ids_json = ?, updated_at = ?
           WHERE id = ?
         `).run(
           user.id,
           profile.farmName || currentPlot.farm_name,
           profile.region || currentPlot.region,
+          profile.terrain || currentPlot.terrain || 'Đất phù sa đồng bằng',
+          profile.capitalBudget || currentPlot.capital_budget || '20 – 50 triệu đ/vụ',
           Number(profile.areaHa) || currentPlot.area_ha,
           profile.cropId || currentPlot.crop_id,
           profile.targetStandard || currentPlot.target_standard,
           profile.plantingDate || currentPlot.planting_date,
           JSON.stringify(checkedIds),
           getTodayIso(),
-          'PLOT-01'
+          currentPlot.id
         );
         sendJson(res, 200, { ok: true });
         return;
@@ -604,7 +652,11 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
         const user = requireAuth(req, res, ['farmer']);
         if (!user) return;
         const id = decodeURIComponent(pathname.slice('/api/logs/'.length));
-        db.prepare('DELETE FROM farming_logs WHERE id = ?').run(id);
+        if (user.id === 'ACC-FARM-01') {
+          db.prepare('DELETE FROM farming_logs WHERE id = ? AND (user_id = ? OR user_id IS NULL)').run(id, user.id);
+        } else {
+          db.prepare('DELETE FROM farming_logs WHERE id = ? AND user_id = ?').run(id, user.id);
+        }
         sendJson(res, 200, { ok: true, id });
         return;
       }
@@ -620,7 +672,7 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
           sendJson(res, 400, { error: 'Thiếu thông tin lô hàng.' });
           return;
         }
-        const serverCompliance = computeServerCompliance(db);
+        const serverCompliance = computeServerCompliance(db, user.id);
         if (serverCompliance.mandatoryFailed.length > 0) {
           sendJson(res, 400, { error: 'Vi phạm tiêu chí bắt buộc (điểm liệt) — hệ thống khóa xuất QR.' });
           return;
@@ -877,6 +929,10 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
           cropName: body.cropName,
           cropAgeDays: body.cropAgeDays,
           targetStandard: body.targetStandard,
+          region: body.region,
+          terrain: body.terrain,
+          capitalBudget: body.capitalBudget,
+          areaHa: body.areaHa,
           phiStatus: body.phiStatus,
           imageDataUrl: user ? body.imageDataUrl : null,
           history: user ? body.history : [],

@@ -136,7 +136,7 @@ export function sanitizeExpertText(text = '') {
     .trim();
 }
 
-function buildLocalRagAnswer({ question, cropName, cropAgeDays, phiStatus, hasImage, docs }) {
+function buildLocalRagAnswer({ question, cropName, cropAgeDays, region, terrain, capitalBudget, phiStatus, hasImage, docs }) {
   const lower = String(question || '').toLowerCase();
   if (!hasImage && question.trim().length < 18) {
     return {
@@ -154,6 +154,10 @@ function buildLocalRagAnswer({ question, cropName, cropAgeDays, phiStatus, hasIm
     ? `Theo sổ nhật ký, lần phun gần nhất đã cách đây ${phiStatus.daysSinceLastSpray} ngày (cần tối thiểu ${phiStatus.requiredPhi} ngày cách ly).`
     : 'Ruộng chưa ghi nhận đợt phun thuốc BVTV nào gần đây nên khá thuận lợi nếu cần xử lý sinh học.';
 
+  const fieldNote = terrain || capitalBudget
+    ? `\n\nLưu ý theo điều kiện vườn (${[region, terrain, capitalBudget].filter(Boolean).join(' · ')}): ưu tiên làm rãnh thoát nước/tủ gốc phù hợp địa thế và chọn vật tư sinh học vừa mức ngân sách vụ.`
+    : '';
+
   const isPestOrSpray =
     hasImage ||
     lower.includes('thuốc') ||
@@ -170,7 +174,7 @@ function buildLocalRagAnswer({ question, cropName, cropAgeDays, phiStatus, hasIm
 
   return {
     answer: sanitizeExpertText(
-      `Với ${cropName} ở giai đoạn ${cropAgeDays} ngày tuổi, bạn xử lý theo hướng sau:\n\n${synthesized}\n\n${phiContext}${
+      `Với ${cropName} ở giai đoạn ${cropAgeDays} ngày tuổi, bạn xử lý theo hướng sau:\n\n${synthesized}\n\n${phiContext}${fieldNote}${
         hasImage
           ? ' Tôi đã nhận ảnh lá cây bạn gửi; nếu thấy đốm bệnh lan nhanh quá 10% số cây trên luống, bạn bấm "Hỏi Chuyên gia thật" để kỹ sư xem kỹ ảnh và chốt phương án kịp thời.'
           : ''
@@ -189,6 +193,10 @@ async function callGeminiWithRag({
   cropName,
   cropAgeDays,
   targetStandard,
+  region,
+  terrain,
+  capitalBudget,
+  areaHa,
   phiStatus,
   imageDataUrl,
   docs,
@@ -214,7 +222,11 @@ async function callGeminiWithRag({
     '5. Khi gặp ca bệnh nặng, lan nhanh hoặc liên quan thuốc hóa học, nhắc người trồng bấm nút "Hỏi Chuyên gia thật" để kỹ sư trực tiếp xem vườn/ảnh trong 24 giờ.',
     '6. Xưng "tôi" và gọi người trồng là "bạn". Không cần lặp lại danh sách nguồn trích dẫn dài dòng ở cuối vì giao diện đã hiển thị thẻ Nguồn duyệt riêng.',
     '',
-    `THÔNG TIN VƯỜN HIỆN TẠI: Cây ${cropName}, ${cropAgeDays} ngày tuổi, đang hướng tới chuẩn ${targetStandard}. ${phiSummary}`,
+    `THÔNG TIN VƯỜN HIỆN TẠI: Cây ${cropName}, ${cropAgeDays} ngày tuổi, đang hướng tới chuẩn ${targetStandard}.${
+      region ? ` Vùng: ${region}.` : ''
+    }${terrain ? ` Địa thế đất: ${terrain}.` : ''}${
+      areaHa ? ` Diện tích: ${areaHa} ha.` : ''
+    }${capitalBudget ? ` Mức vốn vụ: ${capitalBudget} (hãy gợi ý giải pháp và vật tư phù hợp địa thế và ngân sách này).` : ''} ${phiSummary}`,
     '',
     'TÀI LIỆU THAM CHIẾU ĐÃ DUYỆT:',
     contextText,
@@ -322,6 +334,10 @@ export async function askAgriMentorAi({
   cropName = 'Cà chua / Dưa chuột',
   cropAgeDays = 42,
   targetStandard = 'VietGAP (TCVN 11892-1:2017)',
+  region = '',
+  terrain = '',
+  capitalBudget = '',
+  areaHa = '',
   phiStatus = null,
   imageDataUrl = null,
   history = [],
@@ -393,6 +409,10 @@ export async function askAgriMentorAi({
         cropName,
         cropAgeDays,
         targetStandard,
+        region,
+        terrain,
+        capitalBudget,
+        areaHa,
         phiStatus,
         imageDataUrl,
         docs,
@@ -408,6 +428,9 @@ export async function askAgriMentorAi({
     cropName,
     cropAgeDays,
     targetStandard,
+    region,
+    terrain,
+    capitalBudget,
     phiStatus,
     hasImage: Boolean(imageDataUrl),
     docs,

@@ -51,6 +51,9 @@ export default function InteractivePortals({
   onLogAiSafety,
   onAskAi,
   onOpenChatbot,
+  initialSubTab,
+  tabSwitchSeq,
+  onOpenNotifications,
   chatMessages,
   setChatMessages,
   batches,
@@ -170,6 +173,7 @@ export default function InteractivePortals({
         {activePortal === 'farmer' && (
           <FarmerPortal
             currentUser={currentUser}
+            apiOnline={apiOnline}
             farmProfile={farmProfile}
             setFarmProfile={setFarmProfile}
             logs={logs}
@@ -189,6 +193,9 @@ export default function InteractivePortals({
             onLogAiSafety={onLogAiSafety}
             onAskAi={onAskAi}
             onOpenChatbot={onOpenChatbot}
+            initialSubTab={initialSubTab}
+            tabSwitchSeq={tabSwitchSeq}
+            onOpenNotifications={onOpenNotifications}
             chatMessages={chatMessages}
             setChatMessages={setChatMessages}
             cooperationOffers={cooperationOffers}

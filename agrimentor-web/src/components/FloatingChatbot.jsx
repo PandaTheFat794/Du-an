@@ -198,6 +198,10 @@ export default function FloatingChatbot({
           cropName: selectedCrop.name,
           cropAgeDays,
           targetStandard: farmProfile?.targetStandard || 'VietGAP (TCVN 11892-1:2017)',
+          region: farmProfile?.region || '',
+          terrain: farmProfile?.terrain || '',
+          capitalBudget: farmProfile?.capitalBudget || '',
+          areaHa: farmProfile?.areaHa || '',
           phiStatus: isLoggedIn ? phiStatus : null,
           imageDataUrl: attachedImg,
           history: isLoggedIn

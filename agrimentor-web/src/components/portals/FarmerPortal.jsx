@@ -25,6 +25,10 @@ import {
   Building2,
   Video,
   RotateCcw,
+  Bell,
+  MapPin,
+  Mountain,
+  Wallet,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
@@ -34,7 +38,15 @@ import {
   EXPERT_CATEGORIES,
   INSPECTION_PARTNERS,
   STANDARD_GUIDES,
+  FARM_REGION_OPTIONS,
+  FARM_TERRAIN_OPTIONS,
+  FARM_CAPITAL_OPTIONS,
 } from '../../data/mockData';
+import {
+  MiniFarmingCalendar,
+  getStageCountdown,
+  useRealtimeClock,
+} from '../FarmerNotificationCenter';
 import {
   LOG_TYPE_LABELS,
   calculateDaysBetween,
@@ -49,6 +61,7 @@ import {
 } from '../../utils/demoStore';
 
 export default function FarmerPortal({
+  apiOnline = true,
   farmProfile,
   setFarmProfile,
   logs,
@@ -68,6 +81,9 @@ export default function FarmerPortal({
   onLogAiSafety,
   onAskAi,
   onOpenChatbot,
+  initialSubTab,
+  tabSwitchSeq = 0,
+  onOpenNotifications,
   chatMessages = [],
   setChatMessages,
   cooperationOffers = [],
@@ -76,7 +92,13 @@ export default function FarmerPortal({
   onRespondOffer,
   onOpenTrace,
 }) {
-  const [subTab, setSubTab] = useState('ai'); // ai | logs | compliance | expert | market
+  const [subTab, setSubTab] = useState(initialSubTab || 'ai'); // ai | logs | compliance | expert | market
+
+  useEffect(() => {
+    if (tabSwitchSeq > 0 && initialSubTab) {
+      setSubTab(initialSubTab);
+    }
+  }, [initialSubTab, tabSwitchSeq]);
 
   // M1 AI Chat state
   const [chatInput, setChatInput] = useState('');
@@ -85,16 +107,31 @@ export default function FarmerPortal({
   const [isListening, setIsListening] = useState(false);
   const [speechNotice, setSpeechNotice] = useState('');
   const [escalateNotice, setEscalateNotice] = useState('');
+  const [quickLogNotice, setQuickLogNotice] = useState('');
+  const [showCalendar, setShowCalendar] = useState(false);
+  const clock = useRealtimeClock(subTab === 'ai');
   const chatFileRef = useRef(null);
   const chatEndRef = useRef(null);
 
   const selectedCrop =
     PILOT_CROPS.find((c) => c.id === farmProfile.cropId) || PILOT_CROPS[0];
   const cropAgeDays = calculateDaysBetween(farmProfile.plantingDate);
-  const currentStage =
-    selectedCrop.stages.find(
-      (s) => cropAgeDays >= s.dayStart && cropAgeDays <= s.dayEnd
-    ) || selectedCrop.stages[selectedCrop.stages.length - 1];
+  const currentStageIndexRaw = selectedCrop.stages.findIndex(
+    (s) => cropAgeDays >= s.dayStart && cropAgeDays <= s.dayEnd
+  );
+  const currentStageIdx =
+    currentStageIndexRaw >= 0 ? currentStageIndexRaw : selectedCrop.stages.length - 1;
+  const currentStage = selectedCrop.stages[currentStageIdx];
+  const nextStage = selectedCrop.stages[currentStageIdx + 1] || null;
+  const daysToNextStage = nextStage
+    ? Math.max(1, nextStage.dayStart - cropAgeDays)
+    : null;
+  const selectedTerrainObj =
+    FARM_TERRAIN_OPTIONS.find((t) => t.value === farmProfile.terrain) ||
+    FARM_TERRAIN_OPTIONS[0];
+  const selectedCapitalObj =
+    FARM_CAPITAL_OPTIONS.find((c) => c.value === farmProfile.capitalBudget) ||
+    FARM_CAPITAL_OPTIONS[1];
 
   const phiStatus = getLatestSprayPhiStatus(logs);
   const hasRiskyLog = logs.some((l) => Boolean(l.warning));
@@ -239,6 +276,10 @@ export default function FarmerPortal({
           cropName: selectedCrop.name,
           cropAgeDays,
           targetStandard: farmProfile.targetStandard,
+          region: farmProfile.region,
+          terrain: farmProfile.terrain,
+          capitalBudget: farmProfile.capitalBudget,
+          areaHa: farmProfile.areaHa,
           phiStatus,
           imageDataUrl: attachedImg,
           history: messages.slice(-6).map((m) => ({ role: m.role, text: m.text })),
@@ -516,8 +557,39 @@ export default function FarmerPortal({
     (o) => o.status === 'Chờ nông dân phản hồi'
   ).length;
 
+  const handleQuickLog = (preset) => {
+    const now = new Date();
+    const today = getOffsetIsoDate(0);
+    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(
+      now.getMinutes()
+    ).padStart(2, '0')}`;
+    onAddLog({
+      date: today,
+      type: preset.type,
+      material: preset.material,
+      phiDays: preset.phiDays || 0,
+      note: preset.note,
+      imageDataUrl: null,
+      createdAt: `${today} ${timeStr}`,
+      warning: null,
+    });
+    setQuickLogNotice(`Đã ghi nhanh: ${preset.label} (${formatViDate(today)}).`);
+    setTimeout(() => setQuickLogNotice(''), 3500);
+  };
+
   return (
     <div className="space-y-5">
+      {!apiOnline && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900"
+        >
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+            Đang ở chế độ ngoại tuyến (mất kết nối máy chủ) — nhật ký và hồ sơ vườn đang được lưu tạm trên máy.
+          </span>
+        </div>
+      )}
       {/* Guided 4-step farmer journey bar */}
       <div className="rounded-xl border border-[var(--hairline)] bg-[#EFF7F0]/75 p-3.5">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -654,123 +726,333 @@ export default function FarmerPortal({
 
       {/* TAB 1: M1 AI + M2 ROADMAP */}
       {subTab === 'ai' && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* M2 Roadmap */}
-          <div className="lg:col-span-6 space-y-4">
-            <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-soft space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">
-                    M2. Lộ trình canh tác chuẩn
-                  </h2>
-                  <p className="text-[11px] text-slate-500">
-                    Phiên bản {selectedCrop.versionInfo.version} · Thẩm định: {selectedCrop.versionInfo.reviewers} · Hiệu lực {selectedCrop.versionInfo.effectiveDate}
-                  </p>
-                </div>
-                <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
-                  Cây {cropAgeDays} ngày tuổi
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-semibold text-[#4A6355] mb-1">
-                    Loại cây trồng đang canh tác
-                  </label>
-                  <select
-                    value={farmProfile.cropId}
-                    onChange={(e) => {
-                      const nextCrop = PILOT_CROPS.find((c) => c.id === e.target.value);
-                      setFarmProfile((prev) => ({
-                        ...prev,
-                        cropId: e.target.value,
-                        targetStandard: nextCrop?.standards[0] || prev.targetStandard,
-                      }));
-                    }}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-emerald-900"
-                  >
-                    {PILOT_CROPS.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#4A6355] mb-1">
-                    Tiêu chuẩn canh tác mục tiêu
-                  </label>
-                  <select
-                    value={farmProfile.targetStandard}
-                    onChange={(e) =>
-                      setFarmProfile((prev) => ({ ...prev, targetStandard: e.target.value }))
-                    }
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800"
-                  >
-                    {selectedCrop.standards.map((std) => (
-                      <option key={std} value={std}>{std}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Standard-specific requirements box */}
-              <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3.5 text-sm space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-1">
-                  <span className="font-bold text-teal-900">
-                    Yêu cầu riêng: {farmProfile.targetStandard}
+        <div className="space-y-6">
+          {/* Today's Highlight Banner */}
+          <div className="rounded-2xl border border-emerald-200 bg-gradient-to-r from-[#EFF7F0] via-white to-[#EFF7F0] p-5 shadow-soft space-y-4">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1B873F] px-3 py-1 text-xs font-bold text-white">
+                    <Calendar className="h-3.5 w-3.5" />
+                    Hôm nay: {clock.dateLabel} · <span className="font-mono tabular-nums">{clock.timeLabel}</span>
                   </span>
-                  <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-teal-800 border border-teal-200">
-                    {standardGuide.badge}
+                  <span className="rounded-full border border-emerald-200 bg-white px-3 py-1 text-xs font-bold text-emerald-900">
+                    Ngày thứ {cropAgeDays} sau xuống giống
+                  </span>
+                  <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900 font-mono tabular-nums">
+                    {daysToNextStage !== null
+                      ? `Còn ${
+                          getStageCountdown(clock.now, farmProfile?.plantingDate, nextStage.dayStart)?.label ||
+                          `${daysToNextStage} ngày`
+                        } sang ${nextStage.stage.split(':')[0]}`
+                      : `Còn ${clock.remainingTodayLabel} hết ngày`}
                   </span>
                 </div>
-                <p className="text-slate-700">{standardGuide.focus}</p>
-                <ul className="list-disc pl-4 space-y-1 text-slate-700">
-                  {standardGuide.requirements.map((req, rIdx) => (
-                    <li key={rIdx}>{req}</li>
-                  ))}
-                </ul>
+                <h2 className="text-base sm:text-lg font-extrabold text-[#132A1C]">
+                  Đang ở {currentStage.stage}
+                </h2>
+                <p className="text-xs sm:text-sm text-[#2D4739]">
+                  <strong>Phương pháp:</strong> {currentStage.method || currentStage.tech}
+                </p>
+                <p className="text-xs sm:text-sm text-[#132A1C]">
+                  <strong>Làm gì tiếp theo:</strong> {currentStage.action}
+                </p>
               </div>
-
-              {/* Active weekly reminder */}
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-950 space-y-1">
-                <div className="font-bold text-emerald-800">
-                  Nhắc việc tuần này ({currentStage.stage}):
-                </div>
-                <div>{currentStage.action}</div>
-                <div className="font-semibold text-teal-700">
-                  Kiểm soát: {currentStage.rule}
-                </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setSubTab('logs')}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B873F] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#156B32]"
+                >
+                  <BookOpen className="h-4 w-4" />
+                  Ghi nhật ký hôm nay
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCalendar((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-4 py-2.5 text-xs font-bold text-[#1B873F] hover:bg-emerald-50"
+                >
+                  <Calendar className="h-4 w-4" />
+                  {showCalendar ? 'Ẩn lịch tháng' : 'Xem lịch tháng'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenNotifications?.()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-4 py-2.5 text-xs font-bold text-[#1B873F] hover:bg-emerald-50"
+                >
+                  <Bell className="h-4 w-4" />
+                  Thông báo từng ngày
+                </button>
               </div>
+            </div>
+            {showCalendar && (
+              <div className="max-w-md">
+                <MiniFarmingCalendar
+                  plantingDate={farmProfile?.plantingDate}
+                  logs={logs}
+                />
+              </div>
+            )}
+          </div>
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {selectedCrop.stages.map((st, idx) => {
-                  const isCurrent = st.stage === currentStage.stage;
-                  return (
-                    <div
-                      key={idx}
-                      className={`rounded-xl border p-3 text-xs space-y-1 ${
-                        isCurrent
-                          ? 'border-emerald-500 bg-emerald-50/70 ring-1 ring-emerald-400'
-                          : 'border-slate-200 bg-slate-50/60'
-                      }`}
-                    >
-                      <div className="font-bold text-slate-900 flex items-center justify-between gap-1">
-                        <span>{st.stage}</span>
-                        {isCurrent && (
-                          <span className="shrink-0 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] text-white">
-                            Hiện tại
+          {/* Horizontal Stages Row */}
+          <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-soft space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Lộ trình các giai đoạn · {selectedCrop.name}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Phiên bản {selectedCrop.versionInfo.version} · Thẩm định: {selectedCrop.versionInfo.reviewers} · Hiệu lực {selectedCrop.versionInfo.effectiveDate}
+                </p>
+              </div>
+              <span className="text-xs font-semibold text-[#1B873F]">
+                Giai đoạn {currentStageIdx + 1}/{selectedCrop.stages.length}
+              </span>
+            </div>
+
+            <div
+              className={`flex gap-3 overflow-x-auto pb-2 snap-x sm:grid sm:overflow-visible sm:pb-0 ${
+                selectedCrop.stages.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-4'
+              }`}
+            >
+              {selectedCrop.stages.map((st, idx) => {
+                const isPast = idx < currentStageIdx;
+                const isCurrent = idx === currentStageIdx;
+                const stageParts = st.stage.split(': ');
+                const stageShort = stageParts[0] || st.stage;
+                const stageTitle = stageParts[1] || '';
+                return (
+                  <div
+                    key={idx}
+                    className={`min-w-[260px] sm:min-w-0 snap-start rounded-xl border p-3.5 text-xs flex flex-col justify-between gap-2 transition ${
+                      isCurrent
+                        ? 'border-2 border-[#1B873F] bg-[#EFF7F0] shadow-sm'
+                        : isPast
+                          ? 'border-emerald-200 bg-emerald-50/35'
+                          : 'border-slate-200 bg-slate-50/70'
+                    }`}
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="font-mono text-[11px] font-bold text-slate-600">
+                          Ngày {st.dayStart}–{st.dayEnd}
+                        </span>
+                        {isCurrent ? (
+                          <span className="rounded-full bg-[#1B873F] px-2.5 py-0.5 text-[10px] font-extrabold text-white">
+                            Đang ở giai đoạn này
+                          </span>
+                        ) : isPast ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                            <CheckCircle2 className="h-3 w-3" /> Đã qua
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                            Sắp tới
                           </span>
                         )}
                       </div>
-                      <div className="text-slate-600">{st.action}</div>
-                      <div className="text-[11px] font-medium text-teal-700">
-                        {st.tech}
+                      <div className="text-sm font-bold text-[#132A1C] leading-snug">
+                        {stageShort}
+                        {stageTitle ? `: ${stageTitle}` : ''}
                       </div>
+                      <div className="rounded-lg bg-white/85 px-2.5 py-1.5 border border-black/5 text-[11px] text-teal-800">
+                        <strong>Phương pháp:</strong> {st.method || st.tech}
+                      </div>
+                      <p className="text-slate-700 leading-relaxed">
+                        <strong>Cần làm:</strong> {st.action}
+                      </p>
                     </div>
-                  );
-                })}
-              </div>
+                    <div className="border-t border-black/5 pt-1.5 text-[11px] font-medium text-slate-600">
+                      {st.tech}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* M2 Farm Profile (Terrain, Region, Capital) & Standards */}
+            <div className="lg:col-span-6 space-y-4">
+              <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-soft space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">
+                      M2. Hồ sơ vườn trồng (Địa hình, Vùng, Vốn) & Tiêu chuẩn
+                    </h2>
+                    <p className="text-[11px] text-slate-500">
+                      Hệ thống tự điều chỉnh khuyến nghị kỹ thuật theo địa thế đất và ngân sách vụ
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                    Cây {cropAgeDays} ngày tuổi
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#4A6355] mb-1">
+                      Loại cây trồng đang canh tác
+                    </label>
+                    <select
+                      value={farmProfile.cropId}
+                      onChange={(e) => {
+                        const nextCrop = PILOT_CROPS.find((c) => c.id === e.target.value);
+                        setFarmProfile((prev) => ({
+                          ...prev,
+                          cropId: e.target.value,
+                          targetStandard: nextCrop?.standards[0] || prev.targetStandard,
+                        }));
+                      }}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-emerald-900 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
+                    >
+                      {PILOT_CROPS.map((c) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#4A6355] mb-1">
+                      Tiêu chuẩn canh tác mục tiêu
+                    </label>
+                    <select
+                      value={farmProfile.targetStandard}
+                      onChange={(e) =>
+                        setFarmProfile((prev) => ({ ...prev, targetStandard: e.target.value }))
+                      }
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
+                    >
+                      {selectedCrop.standards.map((std) => (
+                        <option key={std} value={std}>{std}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="flex items-center gap-1 text-xs font-semibold text-[#4A6355] mb-1">
+                      <MapPin className="h-3.5 w-3.5 text-[#1B873F]" />
+                      Vùng canh tác
+                    </label>
+                    <select
+                      value={farmProfile.region || FARM_REGION_OPTIONS[0]}
+                      onChange={(e) =>
+                        setFarmProfile((prev) => ({ ...prev, region: e.target.value }))
+                      }
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
+                    >
+                      {FARM_REGION_OPTIONS.map((reg) => (
+                        <option key={reg} value={reg}>{reg}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="flex items-center gap-1 text-xs font-semibold text-[#4A6355] mb-1">
+                      <Mountain className="h-3.5 w-3.5 text-[#1B873F]" />
+                      Địa hình / Địa thế đất
+                    </label>
+                    <select
+                      value={farmProfile.terrain || FARM_TERRAIN_OPTIONS[0].value}
+                      onChange={(e) =>
+                        setFarmProfile((prev) => ({ ...prev, terrain: e.target.value }))
+                      }
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
+                    >
+                      {FARM_TERRAIN_OPTIONS.map((t) => (
+                        <option key={t.value} value={t.value}>{t.value}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="flex items-center gap-1 text-xs font-semibold text-[#4A6355] mb-1">
+                      <Wallet className="h-3.5 w-3.5 text-[#1B873F]" />
+                      Vốn đầu tư dự kiến
+                    </label>
+                    <select
+                      value={farmProfile.capitalBudget || FARM_CAPITAL_OPTIONS[1].value}
+                      onChange={(e) =>
+                        setFarmProfile((prev) => ({ ...prev, capitalBudget: e.target.value }))
+                      }
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
+                    >
+                      {FARM_CAPITAL_OPTIONS.map((cap) => (
+                        <option key={cap.value} value={cap.value}>{cap.value}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#4A6355] mb-1">
+                      Diện tích canh tác (ha)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0.1"
+                      value={farmProfile.areaHa ?? 0.5}
+                      onChange={(e) =>
+                        setFarmProfile((prev) => ({
+                          ...prev,
+                          areaHa: Number(e.target.value) || 0.5,
+                        }))
+                      }
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="flex items-center gap-1 text-xs font-semibold text-[#4A6355] mb-1">
+                      <Calendar className="h-3.5 w-3.5 text-[#1B873F]" />
+                      Ngày xuống giống thực tế (tự động tính tuổi cây & giai đoạn)
+                    </label>
+                    <input
+                      type="date"
+                      max={getOffsetIsoDate(0)}
+                      value={farmProfile.plantingDate || getOffsetIsoDate(42)}
+                      onChange={(e) => {
+                        if (!e.target.value) return;
+                        setFarmProfile((prev) => ({
+                          ...prev,
+                          plantingDate: e.target.value,
+                        }));
+                      }}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Terrain & Capital technical recommendation */}
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-950 space-y-1.5">
+                  <div className="font-bold text-[#1B873F]">
+                    Khuyến nghị theo địa hình & vốn ({farmProfile.region || FARM_REGION_OPTIONS[0]}):
+                  </div>
+                  <p>
+                    <strong>Địa thế ({selectedTerrainObj.value}):</strong> {selectedTerrainObj.advice}
+                  </p>
+                  <p>
+                    <strong>Mức vốn ({selectedCapitalObj.value}):</strong> {selectedCapitalObj.advice}
+                  </p>
+                </div>
+
+                {/* Standard-specific requirements box */}
+                <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3.5 text-sm space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <span className="font-bold text-teal-900">
+                      Yêu cầu riêng: {farmProfile.targetStandard}
+                    </span>
+                    <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-teal-800 border border-teal-200">
+                      {standardGuide.badge}
+                    </span>
+                  </div>
+                  <p className="text-slate-700">{standardGuide.focus}</p>
+                  <ul className="list-disc pl-4 space-y-1 text-slate-700">
+                    {standardGuide.requirements.map((req, rIdx) => (
+                      <li key={rIdx}>{req}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
 
           {/* M1 AI Assistant */}
           <div className="lg:col-span-6">
@@ -971,12 +1253,72 @@ export default function FarmerPortal({
             </div>
           </div>
         </div>
+        </div>
       )}
 
       {/* TAB 2: M3 FARMING LOGS */}
       {subTab === 'logs' && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-5">
+          <div className="lg:col-span-5 space-y-4">
+            {/* One-tap quick diary logging for farmers in the field */}
+            <div className="rounded-2xl border border-emerald-200 bg-[#EFF7F0]/75 p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold uppercase tracking-wide text-[#1B873F]">
+                  Ghi nhanh 1 chạm ngoài ruộng (Hôm nay)
+                </span>
+                <span className="text-[11px] font-semibold text-slate-500">
+                  {formatViDate(getOffsetIsoDate(0))}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  {
+                    label: 'Tưới nước sạch',
+                    type: 'irrigation',
+                    material: 'Tưới nước sạch sáng sớm (theo QCVN 08-MT)',
+                    phiDays: 0,
+                    note: 'Tưới giữ ẩm gốc sáng sớm, kiểm tra rãnh thoát nước.',
+                  },
+                  {
+                    label: 'Bón hữu cơ vi sinh',
+                    type: 'fertilizer',
+                    material: 'Phân hữu cơ vi sinh Trichoderma',
+                    phiDays: 0,
+                    note: 'Bón thúc bổ sung vi sinh vật có lợi quanh vùng rễ.',
+                  },
+                  {
+                    label: 'Phun sinh học Bt (PHI 7d)',
+                    type: 'pesticide',
+                    material: 'Chế phẩm sinh học Bt (Bacillus thuringiensis)',
+                    phiDays: 7,
+                    note: 'Phun phòng sâu ăn lá lúc chiều mát, cách ly 7 ngày.',
+                  },
+                  {
+                    label: 'Treo bẫy dính vàng',
+                    type: 'care',
+                    material: 'Treo bẫy dính vàng IPM trừ bọ phấn',
+                    phiDays: 0,
+                    note: 'Bổ sung bẫy dính vàng mật độ 15–20 tấm/sào.',
+                  },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => handleQuickLog(preset)}
+                    className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-left text-xs font-bold text-[#132A1C] hover:border-[#1B873F] hover:bg-emerald-50 transition"
+                  >
+                    + {preset.label}
+                  </button>
+                ))}
+              </div>
+              {quickLogNotice && (
+                <div className="flex items-center gap-1.5 rounded-lg bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-900">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  <span>{quickLogNotice}</span>
+                </div>
+              )}
+            </div>
+
             <form
               onSubmit={handleSubmitLog}
               className="rounded-2xl border border-black/5 bg-white p-5 shadow-soft space-y-3.5"

@@ -1,11 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { CheckCircle2, X } from 'lucide-react';
 import Navbar from './components/Navbar';
 import LandingSections from './components/LandingSections';
 import InteractivePortals from './components/InteractivePortals';
 import PublicTracePage from './components/PublicTracePage';
 import AuthView from './components/AuthView';
 import FloatingChatbot from './components/FloatingChatbot';
+import {
+  DailyDiaryPopup,
+  NotificationSlideDrawer,
+  buildDailyNotifications,
+} from './components/FarmerNotificationCenter';
 import {
   INITIAL_ACCOUNTS,
   INITIAL_FARM_PROFILE,
@@ -44,6 +50,15 @@ export default function App() {
     parseTraceBatchFromHash() ? 'trace' : 'landing'
   ); // landing | auth | farmer | enterprise | expert | trace
   const [isChatbotOpen, setIsChatbotOpen] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
+  const toastTimerRef = useRef(null);
+  const [farmerTargetTab, setFarmerTargetTab] = useState('ai');
+  const [farmerTabSeq, setFarmerTabSeq] = useState(0);
+  const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+  const [readNotificationIds, setReadNotificationIds] = useState(() =>
+    loadState('readNotificationIds', [])
+  );
+  const [showDailyPopup, setShowDailyPopup] = useState(false);
 
   const [apiOnline, setApiOnline] = useState(false);
   const [adminPasscode, setAdminPasscode] = useState('');
@@ -185,6 +200,28 @@ export default function App() {
   useEffect(() => saveState('appointments', appointments), [appointments]);
   useEffect(() => saveState('level2Requests', level2Requests), [level2Requests]);
   useEffect(() => saveState('aiSafetyLogs', aiSafetyLogs), [aiSafetyLogs]);
+  useEffect(() => saveState('readNotificationIds', readNotificationIds), [readNotificationIds]);
+
+  useEffect(() => {
+    if (!currentUser?.id) {
+      setShowDailyPopup(false);
+      setIsNotificationOpen(false);
+      return;
+    }
+    const todayIso = getOffsetIsoDate(0);
+    const seenKey = `agrimentor_daily_popup_seen_${currentUser.id}`;
+    try {
+      const alreadySeenToday = window.localStorage.getItem(seenKey) === todayIso;
+      if (alreadySeenToday) {
+        setShowDailyPopup(false);
+      } else {
+        window.localStorage.setItem(seenKey, todayIso);
+        setShowDailyPopup(true);
+      }
+    } catch {
+      setShowDailyPopup(false);
+    }
+  }, [currentUser?.id]);
 
   // Listen to hash changes (#/trace/:batchCode)
   useEffect(() => {
@@ -281,8 +318,13 @@ export default function App() {
           body: { identifier, password },
         });
         setAuthToken(res.token);
+        try {
+          const snapshot = await apiRequest('/api/bootstrap', { token: res.token });
+          applyBootstrapPayload(snapshot);
+        } catch {
+          syncFarmerProfileFromUser(res.user);
+        }
         setCurrentUser(res.user);
-        syncFarmerProfileFromUser(res.user);
         setActiveView(res.user.role);
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return { ok: true, user: res.user };
@@ -308,8 +350,13 @@ export default function App() {
           body: payload,
         });
         setAuthToken(res.token);
+        try {
+          const snapshot = await apiRequest('/api/bootstrap', { token: res.token });
+          applyBootstrapPayload(snapshot);
+        } catch {
+          syncFarmerProfileFromUser(res.user);
+        }
         setCurrentUser(res.user);
-        syncFarmerProfileFromUser(res.user);
         setActiveView(res.user.role);
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return { ok: true, user: res.user };
@@ -328,15 +375,34 @@ export default function App() {
     return res;
   };
 
+  const showToast = (msg) => {
+    setToastMessage(msg);
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => {
+      setToastMessage('');
+    }, 3000);
+  };
+
   const handleLogout = (nextRole) => {
+    const prevName = currentUser?.fullName;
     setAuthToken('');
     setAdminPasscode('');
     setCurrentUser(null);
+    setIsNotificationOpen(false);
+    setShowDailyPopup(false);
     if (nextRole && PORTAL_VIEWS.includes(nextRole)) {
       openAuthView('login', nextRole);
     } else {
       navigateToView('landing');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+    showToast(
+      prevName
+        ? `Đã đăng xuất tài khoản ${prevName}.`
+        : 'Đã đăng xuất thành công.'
+    );
   };
 
   const handleResetDemo = async () => {
@@ -1041,6 +1107,63 @@ export default function App() {
     );
   };
 
+  const closeDailyPopup = () => {
+    setShowDailyPopup(false);
+    if (!currentUser?.id) return;
+    try {
+      window.localStorage.setItem(
+        `agrimentor_daily_popup_seen_${currentUser.id}`,
+        getOffsetIsoDate(0)
+      );
+    } catch {
+      // Bỏ qua nếu localStorage bị chặn
+    }
+  };
+
+  const handleNavigateFarmerTab = (targetTab = 'ai') => {
+    setFarmerTargetTab(targetTab);
+    setFarmerTabSeq((s) => s + 1);
+    if (currentUser?.role === 'farmer') {
+      navigateToView('farmer');
+    } else {
+      openAuthView('login', 'farmer');
+    }
+  };
+
+  const handleNavigateFromNotification = (targetTab) => {
+    if (!currentUser) return;
+    if (currentUser.role === 'farmer') {
+      handleNavigateFarmerTab(targetTab);
+      return;
+    }
+    if (currentUser.role === 'enterprise') {
+      navigateToView('enterprise');
+      return;
+    }
+    navigateToView('expert');
+  };
+
+  const dailyNotificationSummary = buildDailyNotifications({
+    currentUser,
+    farmProfile,
+    logs,
+    cooperationOffers,
+    expertRecommendations,
+    farmListings,
+    level2Requests,
+    tickets,
+    appointments,
+    aiSafetyLogs,
+    demands,
+  });
+  const unreadNotificationCount = currentUser
+    ? dailyNotificationSummary.items.filter(
+        (item) =>
+          item.unreadDefault &&
+          !readNotificationIds.includes(`${currentUser.id}:${item.id}`)
+      ).length
+    : 0;
+
   const viewKey = activeView === 'trace' ? `trace-${traceBatchCode}` : activeView;
 
   return (
@@ -1053,7 +1176,32 @@ export default function App() {
           onOpenAuth={openAuthView}
           onLogout={() => handleLogout()}
           onOpenSampleTrace={() => openTracePage(batches[0]?.code || 'AM-TOM-2026-089')}
+          unreadNotificationCount={unreadNotificationCount}
+          onOpenNotifications={() => setIsNotificationOpen(true)}
         />
+        <AnimatePresence>
+          {toastMessage && (
+            <motion.div
+              role="status"
+              initial={{ opacity: 0, y: -16, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -12, scale: 0.96 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              className="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 rounded-full border border-emerald-200 bg-[#132A1C] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-xl"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+              <span>{toastMessage}</span>
+              <button
+                type="button"
+                onClick={() => setToastMessage('')}
+                aria-label="Đóng thông báo"
+                className="rounded-full p-0.5 text-white/75 hover:bg-white/15 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={viewKey}
@@ -1119,6 +1267,9 @@ export default function App() {
                 onLogAiSafety={handleLogAiSafety}
                 onAskAi={handleAskAi}
                 onOpenChatbot={() => setIsChatbotOpen(true)}
+                initialSubTab={farmerTargetTab}
+                tabSwitchSeq={farmerTabSeq}
+                onOpenNotifications={() => setIsNotificationOpen(true)}
                 chatMessages={chatMessages}
                 setChatMessages={setChatMessages}
                 batches={batches}
@@ -1158,6 +1309,52 @@ export default function App() {
           chatMessages={chatMessages}
           setChatMessages={setChatMessages}
         />
+        {currentUser && (
+          <>
+            <DailyDiaryPopup
+              isOpen={showDailyPopup}
+              onClose={closeDailyPopup}
+              currentUser={currentUser}
+              farmProfile={farmProfile}
+              logs={logs}
+              cooperationOffers={cooperationOffers}
+              expertRecommendations={expertRecommendations}
+              farmListings={farmListings}
+              level2Requests={level2Requests}
+              tickets={tickets}
+              appointments={appointments}
+              aiSafetyLogs={aiSafetyLogs}
+              demands={demands}
+              onGoToDiary={() => handleNavigateFarmerTab('logs')}
+              onGoToRoadmap={() => handleNavigateFarmerTab('ai')}
+              onGoToPortal={(role) => navigateToView(role)}
+              onOpenSlideFeed={() => setIsNotificationOpen(true)}
+            />
+            <NotificationSlideDrawer
+              isOpen={isNotificationOpen}
+              onClose={() => setIsNotificationOpen(false)}
+              currentUser={currentUser}
+              farmProfile={farmProfile}
+              logs={logs}
+              cooperationOffers={cooperationOffers}
+              expertRecommendations={expertRecommendations}
+              farmListings={farmListings}
+              level2Requests={level2Requests}
+              tickets={tickets}
+              appointments={appointments}
+              aiSafetyLogs={aiSafetyLogs}
+              demands={demands}
+              readIds={readNotificationIds}
+              onMarkRead={(id) =>
+                setReadNotificationIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
+              }
+              onMarkAllRead={(ids) =>
+                setReadNotificationIds((prev) => Array.from(new Set([...prev, ...ids])))
+              }
+              onNavigateTarget={handleNavigateFromNotification}
+            />
+          </>
+        )}
       </div>
     </MotionConfig>
   );

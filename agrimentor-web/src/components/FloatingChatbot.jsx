@@ -69,34 +69,24 @@ export default function FloatingChatbot({
     ) || selectedCrop.stages[selectedCrop.stages.length - 1];
   const phiStatus = getLatestSprayPhiStatus(logs);
 
-  const defaultGreeting = isLoggedIn
-    ? {
-        role: 'ai',
-        text: `Chào ${currentUser.fullName || farmProfile?.farmName || 'bạn'}, chế độ Chuyên sâu đã bật. Tôi đang theo dõi ${selectedCrop.name} (${cropAgeDays} ngày tuổi · ${farmProfile?.targetStandard || 'VietGAP'}). Bạn cần kiểm tra phân bón, chẩn đoán ảnh lá hay ngày cách ly PHI?`,
-        source: `${farmProfile?.targetStandard || 'VietGAP'} · Chế độ Chuyên sâu`,
-        mode: 'pro',
-      }
-    : {
-        role: 'ai',
-        text: 'Xin chào! Tôi là trợ lý AgriMentor (chế độ Cơ bản). Bạn có thể hỏi nhanh về VietGAP, thời gian cách ly PHI hoặc kiểm tra vật tư cấm. Hãy đăng nhập để mở khóa tư vấn chuyên sâu theo vườn, phân tích ảnh lá cây và kết nối Chuyên gia thật.',
-        source: 'AgriMentor · Chế độ Cơ bản',
-        mode: 'basic-guest',
-      };
+  const defaultGreeting = {
+    role: 'ai',
+    text: 'Xin chào! Bong bóng chat nhanh chỉ hỗ trợ hỏi đáp cơ bản về VietGAP, thời gian cách ly PHI và kiểm tra vật tư cấm. Để tư vấn chuyên sâu theo vườn, phân tích ảnh lá bệnh và kết nối Chuyên gia thật, hãy đăng nhập và sử dụng mục Tư vấn chuyên gia.',
+    source: 'AgriMentor · Hỏi đáp Cơ bản',
+    mode: 'basic-guest',
+  };
 
   const messages = chatMessages.length > 0 ? chatMessages : [defaultGreeting];
 
   useEffect(() => {
     if (!setChatMessages) return;
     setChatMessages((prev) => {
-      if (prev.length === 1 && prev[0]?.role === 'ai') {
-        const expectedMode = isProTier ? 'pro' : 'basic-guest';
-        if (prev[0].mode !== expectedMode) {
-          return [defaultGreeting];
-        }
+      if (prev.length === 1 && prev[0]?.role === 'ai' && prev[0].mode !== 'basic-guest') {
+        return [defaultGreeting];
       }
       return prev;
     });
-  }, [isLoggedIn, isProTier, currentUser?.id, currentUser?.plan]);
+  }, [isLoggedIn, currentUser?.id, currentUser?.plan]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -205,11 +195,10 @@ export default function FloatingChatbot({
           terrain: farmProfile?.terrain || '',
           capitalBudget: farmProfile?.capitalBudget || '',
           areaHa: farmProfile?.areaHa || '',
-          phiStatus: isLoggedIn ? phiStatus : null,
-          imageDataUrl: attachedImg,
-          history: isLoggedIn
-            ? messages.slice(-6).map((m) => ({ role: m.role, text: m.text }))
-            : [],
+          phiStatus: null,
+          imageDataUrl: null,
+          history: [],
+          basicOnly: true,
         });
         if (apiRes?.remaining !== null && apiRes?.remaining !== undefined) {
           setAiQuota({
@@ -572,17 +561,13 @@ export default function FloatingChatbot({
                 <button
                   type="button"
                   onClick={() => {
-                    if (!isLoggedIn) {
-                      setNotice('Đăng nhập để tải ảnh lá cây chẩn đoán sâu bệnh.');
-                      return;
-                    }
-                    chatFileRef.current?.click();
+                    setNotice(
+                      isLoggedIn
+                        ? 'Phân tích ảnh chỉ hỗ trợ trong mục Tư vấn chuyên sâu (M1/M4).'
+                        : 'Đăng nhập và vào mục Tư vấn chuyên sâu để tải ảnh phân tích.'
+                    );
                   }}
-                  title={
-                    isLoggedIn
-                      ? 'Tải ảnh cây trồng'
-                      : 'Đăng nhập để tải ảnh phân tích chuyên sâu'
-                  }
+                  title="Phân tích ảnh chỉ có trong Tư vấn chuyên sâu"
                   aria-label="Tải ảnh cây trồng"
                   className={`relative rounded-xl border p-2 transition ${
                     isLoggedIn

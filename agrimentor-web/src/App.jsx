@@ -35,6 +35,8 @@ import {
   authenticateAccount,
 } from './utils/demoStore';
 import { apiRequest, getAuthToken, setAuthToken } from './utils/apiClient';
+import { getPlanById } from './data/mockData';
+import { scrollToAnchorWhenReady } from './utils/scrollToAnchor';
 
 const PORTAL_VIEWS = ['farmer', 'enterprise', 'expert'];
 
@@ -457,6 +459,68 @@ export default function App() {
         ? `Đã đăng xuất tài khoản ${prevName}.`
         : 'Đã đăng xuất thành công.'
     );
+  };
+
+  const handleSelectPlan = async (planId) => {
+    const plan = getPlanById(planId);
+    if (!plan) return { ok: false, error: 'Gói không hợp lệ.' };
+    if (!currentUser) {
+      try {
+        window.sessionStorage.setItem('agrimentor_pending_plan', planId);
+      } catch {
+        // Bỏ qua nếu sessionStorage bị chặn
+      }
+      openAuthView('login', plan.role);
+      return { ok: false, pendingLogin: true };
+    }
+    if (currentUser.role !== plan.role) {
+      return {
+        ok: false,
+        error:
+          plan.role === 'farmer'
+            ? 'Gói này chỉ dành cho tài khoản Nông dân.'
+            : 'Gói này chỉ dành cho tài khoản Doanh nghiệp.',
+      };
+    }
+    if (apiOnline) {
+      try {
+        const res = await apiRequest('/api/me/plan', {
+          method: 'PUT',
+          body: { planId },
+        });
+        setCurrentUser(res.user);
+      } catch (err) {
+        return { ok: false, error: err.message };
+      }
+    } else {
+      setCurrentUser((prev) => (prev ? { ...prev, plan: planId } : prev));
+      setAccounts((prev) =>
+        prev.map((acc) => (acc.id === currentUser.id ? { ...acc, plan: planId } : acc))
+      );
+    }
+    showToast(`Đã kích hoạt gói ${plan.name} (Demo).`);
+    return { ok: true };
+  };
+
+  useEffect(() => {
+    if (!currentUser) return;
+    let pending = '';
+    try {
+      pending = window.sessionStorage.getItem('agrimentor_pending_plan') || '';
+      if (pending) {
+        window.sessionStorage.removeItem('agrimentor_pending_plan');
+      }
+    } catch {
+      return;
+    }
+    if (pending) {
+      handleSelectPlan(pending).catch(() => {});
+    }
+  }, [currentUser?.id]);
+
+  const openPricing = () => {
+    navigateToView('landing');
+    scrollToAnchorWhenReady('bang-gia');
   };
 
   const handleResetDemo = async () => {
@@ -1321,6 +1385,8 @@ export default function App() {
               <LandingSections
                 onOpenPortal={navigateToView}
                 onSubmitLead={handleSubmitLead}
+                currentUser={currentUser}
+                onSelectPlan={handleSelectPlan}
               />
             ) : (
               <InteractivePortals
@@ -1357,6 +1423,7 @@ export default function App() {
                 onVerifyAdminPasscode={handleVerifyAdminPasscode}
                 onLogAiSafety={handleLogAiSafety}
                 onAskAi={handleAskAi}
+                onOpenPricing={openPricing}
                 onOpenChatbot={() => setIsChatbotOpen(true)}
                 initialSubTab={farmerTargetTab}
                 tabSwitchSeq={farmerTabSeq}
@@ -1394,6 +1461,7 @@ export default function App() {
           farmProfile={farmProfile}
           logs={logs}
           onAskAi={handleAskAi}
+          onOpenPricing={openPricing}
           onLogAiSafety={handleLogAiSafety}
           onEscalateToExpert={handleEscalateToExpert}
           onOpenExpertTab={() => navigateToView('farmer')}

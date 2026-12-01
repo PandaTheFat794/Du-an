@@ -46,6 +46,12 @@ import {
   FARM_REGION_OPTIONS,
   FARM_TERRAIN_OPTIONS,
   FARM_CAPITAL_OPTIONS,
+  AI_BASIC_DAILY_LIMIT,
+  LEVEL2_BASE_FEE,
+  QR_STAMP_BASE_PRICE,
+  getPlanById,
+  applyDiscount,
+  formatVnd,
 } from '../../data/mockData';
 import {
   MiniFarmingCalendar,
@@ -66,6 +72,7 @@ import {
 } from '../../utils/demoStore';
 
 export default function FarmerPortal({
+  currentUser,
   apiOnline = true,
   farmProfile,
   setFarmProfile,
@@ -88,6 +95,7 @@ export default function FarmerPortal({
   onPublishBatch,
   onLogAiSafety,
   onAskAi,
+  onOpenPricing,
   onOpenChatbot,
   initialSubTab,
   tabSwitchSeq = 0,
@@ -118,6 +126,7 @@ export default function FarmerPortal({
   const [quickLogNotice, setQuickLogNotice] = useState('');
   const [profileSaveNotice, setProfileSaveNotice] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
+  const [aiQuota, setAiQuota] = useState({ remaining: AI_BASIC_DAILY_LIMIT, dailyLimit: AI_BASIC_DAILY_LIMIT });
   const [criteriaEvidence, setCriteriaEvidence] = useState({});
   const [activeEvidenceId, setActiveEvidenceId] = useState(null);
   const evidenceFileRef = useRef(null);
@@ -319,6 +328,26 @@ export default function FarmerPortal({
           imageDataUrl: attachedImg,
           history: messages.slice(-6).map((m) => ({ role: m.role, text: m.text })),
         });
+        if (apiRes?.remaining !== null && apiRes?.remaining !== undefined) {
+          setAiQuota({
+            remaining: apiRes.remaining,
+            dailyLimit: apiRes.dailyLimit || AI_BASIC_DAILY_LIMIT,
+          });
+        }
+        if (apiRes?.limitReached) {
+          await waitMinThinking();
+          setMessages((prev) => [
+            ...prev,
+            {
+              role: 'ai',
+              text: apiRes.error,
+              source: 'Giới hạn gói Nông dân Cơ bản',
+              isRisky: false,
+              mode: 'basic-limit',
+            },
+          ]);
+          return;
+        }
         if (apiRes && apiRes.answer) {
           await waitMinThinking();
           setMessages((prev) => [
@@ -1531,6 +1560,31 @@ export default function FarmerPortal({
                 <p className="mt-1.5 text-[11px] text-amber-700">{speechNotice}</p>
               )}
 
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                {currentUser?.plan === 'farmer_pro' ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 font-bold text-emerald-800">
+                    ✓ AI Pro · Không giới hạn · Ưu tiên phản hồi nhanh
+                  </span>
+                ) : (
+                  <span className="text-slate-600">
+                    Gói Cơ bản: còn{' '}
+                    <strong className="text-slate-900 tabular-nums">
+                      {aiQuota.remaining ?? AI_BASIC_DAILY_LIMIT}/{aiQuota.dailyLimit ?? AI_BASIC_DAILY_LIMIT}
+                    </strong>{' '}
+                    lượt hỏi AI hôm nay{' '}
+                    {onOpenPricing && (
+                      <button
+                        type="button"
+                        onClick={onOpenPricing}
+                        className="ml-1 font-bold text-[#1B873F] underline hover:text-[#156B32]"
+                      >
+                        Nâng cấp Pro
+                      </button>
+                    )}
+                  </span>
+                )}
+              </div>
+
               <p className="mt-2.5 text-[11px] text-slate-500">
                 Lưu ý minh bạch: Đây là trợ lý tham khảo dựa trên kho tri thức đã duyệt, không thay thế chuyên gia người thật và không thay thế chứng nhận chính thức.
               </p>
@@ -2367,6 +2421,34 @@ export default function FarmerPortal({
                     Mã lô: <strong>{activeQrBatch.code}</strong> · Mã ẩn 6 số:{' '}
                     <strong className="font-mono">{activeQrBatch.secretPin}</strong>
                   </div>
+                  {(() => {
+                    const qrDiscount = getPlanById(currentUser?.plan)?.qrDiscount || 0;
+                    const finalQrPrice = applyDiscount(QR_STAMP_BASE_PRICE, qrDiscount);
+                    return (
+                      <div className="rounded-xl border border-emerald-200 bg-white/80 px-3 py-2 text-[11px] text-slate-700">
+                        Giá tem QR:{' '}
+                        {qrDiscount > 0 ? (
+                          <>
+                            <s className="text-slate-400">{formatVnd(QR_STAMP_BASE_PRICE)}</s>{' '}
+                            <strong className="text-[#1B873F]">{formatVnd(finalQrPrice)}</strong> / 10.000 tem (Giảm {qrDiscount}%)
+                          </>
+                        ) : (
+                          <>
+                            <strong>{formatVnd(QR_STAMP_BASE_PRICE)}</strong> / 10.000 tem
+                            {onOpenPricing && (
+                              <button
+                                type="button"
+                                onClick={onOpenPricing}
+                                className="ml-1.5 font-bold text-[#1B873F] underline"
+                              >
+                                Nâng cấp Pro giảm 20%
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    );
+                  })()}
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <button
                       type="button"
@@ -2489,6 +2571,41 @@ export default function FarmerPortal({
                     />
                   </div>
                 </div>
+                {(() => {
+                  const activePlan = getPlanById(currentUser?.plan);
+                  const labDiscount = activePlan?.labDiscount || 0;
+                  const baseFee = LEVEL2_BASE_FEE * Math.max(1, l2Form.sampleTypes.length);
+                  const finalFee = applyDiscount(baseFee, labDiscount);
+                  return (
+                    <div className="rounded-xl border border-emerald-200 bg-[#EFF7F0]/80 px-3 py-2 text-[11px] text-[#132A1C] flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        Phí kiểm nghiệm dự kiến ({Math.max(1, l2Form.sampleTypes.length)} loại mẫu):{' '}
+                        {labDiscount > 0 ? (
+                          <>
+                            <s className="text-slate-400">{formatVnd(baseFee)}</s>{' '}
+                            <strong className="text-[#1B873F]">{formatVnd(finalFee)}</strong>{' '}
+                            <span className="font-semibold text-emerald-800">
+                              (Giảm {labDiscount}% · {activePlan?.name})
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <strong>{formatVnd(baseFee)}</strong>
+                            {onOpenPricing && (
+                              <button
+                                type="button"
+                                onClick={onOpenPricing}
+                                className="ml-1.5 font-bold text-[#1B873F] underline"
+                              >
+                                Nâng cấp Nông dân Pro để giảm 15%
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
                 <button
                   type="submit"
                   className="w-full rounded-xl bg-slate-900 py-2.5 text-xs font-bold text-white hover:bg-slate-800"

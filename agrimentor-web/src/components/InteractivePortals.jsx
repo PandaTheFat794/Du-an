@@ -52,6 +52,7 @@ export default function InteractivePortals({
   onVerifyAdminPasscode,
   onLogAiSafety,
   onAskAi,
+  onOpenPricing,
   onOpenChatbot,
   initialSubTab,
   tabSwitchSeq,
@@ -196,6 +197,7 @@ export default function InteractivePortals({
             onPublishBatch={onPublishBatch}
             onLogAiSafety={onLogAiSafety}
             onAskAi={onAskAi}
+            onOpenPricing={onOpenPricing}
             onOpenChatbot={onOpenChatbot}
             initialSubTab={initialSubTab}
             tabSwitchSeq={tabSwitchSeq}
@@ -213,6 +215,7 @@ export default function InteractivePortals({
         {activePortal === 'enterprise' && (
           <EnterprisePortal
             currentUser={currentUser}
+            onOpenPricing={onOpenPricing}
             demands={demands}
             onAddDemand={onAddDemand}
             onUpdateDemand={onUpdateDemand}

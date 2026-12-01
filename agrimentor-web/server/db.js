@@ -48,8 +48,16 @@ export function createDatabase(dbPath = DEFAULT_DB_PATH) {
       organization TEXT DEFAULT '',
       region TEXT DEFAULT '',
       specialty TEXT DEFAULT '',
+      plan TEXT NOT NULL DEFAULT 'farmer_basic',
       password_hash TEXT NOT NULL,
       created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS ai_usage (
+      user_id TEXT NOT NULL,
+      usage_date TEXT NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (user_id, usage_date)
     );
 
     CREATE TABLE IF NOT EXISTS farms_plots (
@@ -216,6 +224,17 @@ export function createDatabase(dbPath = DEFAULT_DB_PATH) {
     // Cột meeting_link đã tồn tại
   }
 
+  try {
+    db.exec("ALTER TABLE users ADD COLUMN plan TEXT NOT NULL DEFAULT 'farmer_basic';");
+    db.exec(`
+      UPDATE users SET plan = 'farmer_pro' WHERE id = 'ACC-FARMER-01';
+      UPDATE users SET plan = 'enterprise' WHERE id = 'ACC-ENT-01';
+      UPDATE users SET plan = 'none' WHERE role IN ('expert', 'enterprise') AND id <> 'ACC-ENT-01';
+    `);
+  } catch {
+    // Cột plan đã tồn tại
+  }
+
   const plotAlterStmts = [
     "ALTER TABLE farms_plots ADD COLUMN terrain TEXT NOT NULL DEFAULT 'Đất phù sa đồng bằng';",
     "ALTER TABLE farms_plots ADD COLUMN capital_budget TEXT NOT NULL DEFAULT '20 – 50 triệu đ/vụ';",
@@ -305,12 +324,13 @@ export function seedDatabase(db, forceReset = false) {
       DELETE FROM enterprise_offers;
       DELETE FROM expert_recommendations;
       DELETE FROM contact_leads;
+      DELETE FROM ai_usage;
     `);
   }
 
   const insertUser = db.prepare(`
-    INSERT INTO users (id, role, full_name, identifier, organization, region, specialty, password_hash, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO users (id, role, full_name, identifier, organization, region, specialty, plan, password_hash, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   insertUser.run(
     'ACC-FARMER-01',
@@ -320,6 +340,7 @@ export function seedDatabase(db, forceReset = false) {
     'HTX Địa bàn 1',
     'Địa bàn thí điểm 1',
     '',
+    'farmer_pro',
     hashPassword('123456'),
     getOffsetIsoDate(15)
   );
@@ -331,6 +352,7 @@ export function seedDatabase(db, forceReset = false) {
     'Doanh nghiệp Thu mua Nông sản Sạch (Đối tác A)',
     'Địa bàn thí điểm 1',
     '',
+    'enterprise',
     hashPassword('123456'),
     getOffsetIsoDate(15)
   );
@@ -342,6 +364,7 @@ export function seedDatabase(db, forceReset = false) {
     'Hội đồng Nông học đối tác',
     'Hà Nội',
     'Bảo vệ thực vật',
+    'none',
     hashPassword('123456'),
     getOffsetIsoDate(15)
   );

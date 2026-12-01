@@ -208,11 +208,18 @@ export default function App() {
       setIsNotificationOpen(false);
       return;
     }
+    const todayIso = getOffsetIsoDate(0);
+    const seenKey = `agrimentor_daily_popup_seen_${currentUser.id}`;
     try {
-      const seenKey = `agrimentor_daily_popup_seen_${currentUser.id}`;
-      setShowDailyPopup(window.sessionStorage.getItem(seenKey) !== '1');
+      const alreadySeenToday = window.localStorage.getItem(seenKey) === todayIso;
+      if (alreadySeenToday) {
+        setShowDailyPopup(false);
+      } else {
+        window.localStorage.setItem(seenKey, todayIso);
+        setShowDailyPopup(true);
+      }
     } catch {
-      setShowDailyPopup(true);
+      setShowDailyPopup(false);
     }
   }, [currentUser?.id]);
 
@@ -1104,9 +1111,12 @@ export default function App() {
     setShowDailyPopup(false);
     if (!currentUser?.id) return;
     try {
-      window.sessionStorage.setItem(`agrimentor_daily_popup_seen_${currentUser.id}`, '1');
+      window.localStorage.setItem(
+        `agrimentor_daily_popup_seen_${currentUser.id}`,
+        getOffsetIsoDate(0)
+      );
     } catch {
-      // Bỏ qua nếu sessionStorage bị chặn
+      // Bỏ qua nếu localStorage bị chặn
     }
   };
 

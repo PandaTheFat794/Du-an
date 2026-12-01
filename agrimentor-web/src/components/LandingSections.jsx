@@ -308,7 +308,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <h2 className="font-editorial text-3xl font-bold text-[#132A1C] sm:text-4xl">
-                Phù hợp với 03 nhóm cây trồng chủ lực
+                Phù hợp với 09 nhóm cây trồng chủ lực Việt Nam
               </h2>
             </div>
             <button

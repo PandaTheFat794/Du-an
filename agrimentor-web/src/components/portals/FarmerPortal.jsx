@@ -2545,7 +2545,7 @@ export default function FarmerPortal({
               </h2>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Lĩnh vực chuyên môn (5 nhóm)
+                  Lĩnh vực chuyên môn ({EXPERT_CATEGORIES.length} nhóm)
                 </label>
                 <select
                   value={apptForm.category}
@@ -2596,6 +2596,23 @@ export default function FarmerPortal({
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Nội dung cần chuyên gia hỗ trợ
                 </label>
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {[
+                    'Hướng dẫn đăng ký Mã số vùng trồng (PUC) xuất khẩu',
+                    'Kiểm tra điều kiện MRL & hồ sơ Mức 2 trước khi ký B2B',
+                    'Tư vấn xử lý sâu bệnh bằng chế phẩm sinh học gần thu hoạch',
+                    'Đánh giá tiêu chí còn thiếu trong Sơ kiểm VietGAP 2026',
+                  ].map((chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => setApptForm((p) => ({ ...p, note: chip }))}
+                      className="rounded-full border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-[11px] font-medium text-emerald-900 hover:bg-emerald-100 transition"
+                    >
+                      + {chip}
+                    </button>
+                  ))}
+                </div>
                 <textarea
                   rows={2}
                   value={apptForm.note}

@@ -29,6 +29,7 @@ import {
   MapPin,
   Mountain,
   Wallet,
+  Loader2,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
@@ -113,6 +114,13 @@ export default function FarmerPortal({
   const [quickLogNotice, setQuickLogNotice] = useState('');
   const [profileSaveNotice, setProfileSaveNotice] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
+
+  const normalizedFarmName = String(farmProfile.farmName || '').trim().toLowerCase();
+  const isDuplicateProfileName =
+    Boolean(normalizedFarmName) &&
+    savedFarmProfiles.some(
+      (p) => String(p.farmName || '').trim().toLowerCase() === normalizedFarmName
+    );
   const [showCalendar, setShowCalendar] = useState(false);
   const clock = useRealtimeClock(subTab === 'ai');
   const chatFileRef = useRef(null);
@@ -1099,20 +1107,35 @@ export default function FarmerPortal({
                         }))
                       }
                       placeholder="Vd: Vườn Lúa SRP — ĐBSH Lô A1"
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
+                      className={`w-full rounded-xl border px-3 py-2 text-sm font-semibold text-slate-800 focus:ring-2 focus:outline-none ${
+                        isDuplicateProfileName
+                          ? 'border-amber-400 bg-amber-50/40 focus:border-amber-500 focus:ring-amber-300/30'
+                          : 'border-slate-200 focus:border-[#1B873F] focus:ring-[#1B873F]/20'
+                      }`}
                     />
+                    {isDuplicateProfileName && (
+                      <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-amber-700">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                        Tên hồ sơ này đã tồn tại. Hãy đổi tên khác (vd: thêm tên lô/vụ) để lưu hồ sơ mới.
+                      </p>
+                    )}
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <button
                     type="button"
-                    disabled={savingProfile}
+                    disabled={savingProfile || isDuplicateProfileName || !normalizedFarmName}
                     onClick={async () => {
-                      if (!onSaveNewFarmProfile || savingProfile) return;
+                      if (!onSaveNewFarmProfile || savingProfile || isDuplicateProfileName) return;
                       setSavingProfile(true);
+                      const startedAt = Date.now();
                       try {
                         const res = await onSaveNewFarmProfile(farmProfile, selectedCrop.name);
+                        const elapsed = Date.now() - startedAt;
+                        if (elapsed < 450) {
+                          await new Promise((r) => setTimeout(r, 450 - elapsed));
+                        }
                         if (res?.ok) {
                           setProfileSaveNotice(
                             'Đã lưu thành hồ sơ vườn mới và đồng bộ cho Chuyên gia & Doanh nghiệp.'
@@ -1125,9 +1148,13 @@ export default function FarmerPortal({
                         setSavingProfile(false);
                       }
                     }}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#1B873F] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#156B32] disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#1B873F] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#156B32] disabled:cursor-not-allowed disabled:opacity-55"
                   >
-                    <CheckCircle2 className="h-4 w-4" />
+                    {savingProfile ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="h-4 w-4" />
+                    )}
                     {savingProfile ? 'Đang lưu hồ sơ...' : 'Lưu thành hồ sơ vườn mới'}
                   </button>
                   {profileSaveNotice && (

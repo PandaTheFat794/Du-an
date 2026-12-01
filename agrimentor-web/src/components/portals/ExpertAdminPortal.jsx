@@ -67,14 +67,14 @@ export default function ExpertAdminPortal({
       if (res.ok) {
         setAdminUnlocked(true);
       } else {
-        setPasscodeError(res.error || 'Mã xác thực không đúng (mã demo: 2026).');
+        setPasscodeError(res.error || 'Mã xác thực 2FA không đúng.');
       }
       return;
     }
     if (passcode.trim() === '2026') {
       setAdminUnlocked(true);
     } else {
-      setPasscodeError('Mã xác thực không đúng (mã demo: 2026).');
+      setPasscodeError('Mã xác thực 2FA không đúng.');
     }
   };
 
@@ -427,14 +427,14 @@ export default function ExpertAdminPortal({
           {!adminUnlocked ? (
             <form onSubmit={handleUnlock} className="space-y-3 text-xs">
               <p className="text-slate-600">
-                Theo Mục 5.2, Quản trị viên nhập passcode hai lớp để mở bảng KPI thời gian thực, duyệt tờ khai kiểm định Mức 2 và rà soát Nhật ký an toàn AI (mã thử: <code>2026</code>).
+                Theo Mục 5.2, chỉ Quản trị viên mới được nhập passcode hai lớp để mở bảng KPI thời gian thực, duyệt tờ khai kiểm định Mức 2 và rà soát Nhật ký an toàn AI.
               </p>
               <div className="flex gap-2">
                 <input
                   type="password"
                   value={passcode}
                   onChange={(e) => setPasscode(e.target.value)}
-                  placeholder="Passcode: 2026"
+                  placeholder="Nhập mã xác thực 2FA..."
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs"
                 />
                 <button

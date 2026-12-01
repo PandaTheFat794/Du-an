@@ -173,7 +173,7 @@ export default function Navbar({
                 onClick={() =>
                   goTo(activeView === currentUser.role ? 'landing' : currentUser.role)
                 }
-                className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
+                className="mr-1.5 flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
               >
                 <User className="h-3.5 w-3.5 text-emerald-700" />
                 <span>

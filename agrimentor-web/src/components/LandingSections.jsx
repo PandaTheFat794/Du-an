@@ -15,9 +15,10 @@ import {
   Layers,
   FileCheck2,
   Sprout,
+  Loader2,
 } from 'lucide-react';
 import HeroPhoneMockup from './HeroPhoneMockup';
-import { PILOT_CROPS, FAQ_ITEMS } from '../data/mockData';
+import { PILOT_CROPS, FAQ_ITEMS, SUBSCRIPTION_PLANS } from '../data/mockData';
 
 const sectionReveal = {
   initial: { opacity: 0, y: 18 },
@@ -26,12 +27,28 @@ const sectionReveal = {
   transition: { duration: 0.38, ease: 'easeOut' },
 };
 
-export default function LandingSections({ onOpenPortal, onSubmitLead }) {
+export default function LandingSections({ onOpenPortal, onSubmitLead, currentUser, onSelectPlan }) {
   const [openFaq, setOpenFaq] = useState(null);
   const [liveScans, setLiveScans] = useState(1428);
   const [formSent, setFormSent] = useState(false);
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [showDecreeModal, setShowDecreeModal] = useState(false);
+  const [pendingPlanId, setPendingPlanId] = useState(null);
+  const [planMsg, setPlanMsg] = useState(null);
+
+  useEffect(() => {
+    const onOpenDecree = () => setShowDecreeModal(true);
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setShowDecreeModal(false);
+    };
+    window.addEventListener('agrimentor:open-decree', onOpenDecree);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('agrimentor:open-decree', onOpenDecree);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
   const [formData, setFormData] = useState({
     name: '',
     company: '',
@@ -308,7 +325,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <h2 className="font-editorial text-3xl font-bold text-[#132A1C] sm:text-4xl">
-                Phù hợp với 03 nhóm cây trồng chủ lực
+                Phù hợp với 09 nhóm cây trồng chủ lực Việt Nam
               </h2>
             </div>
             <button
@@ -431,6 +448,13 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
             <div className="lg:col-span-7 space-y-4">
               <h2 className="font-editorial text-3xl font-bold text-[#F5FBF6] sm:text-4xl">
                 Tuân thủ Nghị định 372/2026/NĐ-CP về truy xuất nguồn gốc — hiệu lực từ 01/01/2027
+                <button
+                  type="button"
+                  onClick={() => setShowDecreeModal(true)}
+                  className="ml-2 underline font-semibold text-emerald-200 hover:text-white"
+                >
+                  Xem tóm tắt yêu cầu
+                </button>
               </h2>
               <p className="text-[#D8F3E2] leading-relaxed">
                 Nền tảng chuẩn hóa dữ liệu nhật ký điện tử và định danh lô nông sản theo{' '}
@@ -536,31 +560,136 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
 
       {/* 10. BẢNG GIÁ TEASER */}
       <motion.section id="bang-gia" {...sectionReveal} className="bg-[#E9F3EC] py-16 border-b border-[var(--hairline)]">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-          <div className="rounded-xl border border-[#C6DFCD] bg-[#FAFDFB] p-8 sm:p-12 text-center shadow-soft">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-2xl mx-auto mb-10">
+            <span className="inline-block rounded-full bg-[#1B873F]/10 px-3 py-1 text-xs font-bold text-[#1B873F] mb-3">
+              Minh bạch chi phí · Chiết khấu thật khi sử dụng
+            </span>
             <h2 className="font-editorial text-3xl font-bold text-[#132A1C] sm:text-4xl">
-              Nông dân dùng miễn phí — Tem QR chỉ từ 23₫/mã
+              3 gói dịch vụ — chiết khấu thật khi sử dụng
             </h2>
-            <p className="mx-auto mt-3 max-w-2xl text-[#2D4739] leading-relaxed">
-              100% miễn phí cho hộ nông dân hỏi kỹ thuật, xem lộ trình và ghi nhật ký. Doanh nghiệp chỉ từ{' '}
-              <strong className="text-[#132A1C]">1.500.000đ/tháng</strong> để lọc vùng trồng đạt chuẩn, hoặc{' '}
-              <strong className="text-[#132A1C]">230.000đ / 10.000 tem QR</strong>.
+            <p className="mt-3 text-sm text-[#2D4739] leading-relaxed">
+              Nông dân Cơ bản miễn phí trọn đời (giới hạn 5 lượt hỏi AI/ngày). Nâng cấp Nông dân Pro hoặc Doanh nghiệp để mở khóa AI không giới hạn và nhận chiết khấu kiểm nghiệm Mức 2, tem QR.
             </p>
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <button
-                onClick={() => onOpenPortal('enterprise')}
-                className="hover-lift rounded-lg bg-[#1B873F] px-6 py-3 text-sm font-semibold text-white hover:bg-[#156B32]"
-              >
-                Đảm nhiệm vai trò Doanh nghiệp
-              </button>
-              <a
-                href="#contact-form"
-                className="rounded-lg border border-[#1B873F] bg-white px-6 py-3 text-sm font-semibold text-[#1B873F] hover:bg-[#EFF7F0]"
-              >
-                Nhận báo giá theo HTX
-              </a>
-            </div>
           </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 items-stretch">
+            {SUBSCRIPTION_PLANS.map((plan) => {
+              const isCurrent = currentUser?.plan === plan.id;
+              const wrongRole = Boolean(currentUser) && currentUser.role !== plan.role;
+              const isBusy = pendingPlanId === plan.id;
+              return (
+                <div
+                  key={plan.id}
+                  className={`relative flex flex-col rounded-2xl p-6 transition ${
+                    plan.featured
+                      ? 'border-2 border-[#1B873F] bg-white shadow-xl'
+                      : isCurrent
+                      ? 'border-2 border-emerald-600 bg-white shadow-soft'
+                      : 'border border-[#C6DFCD] bg-[#FAFDFB] shadow-soft'
+                  }`}
+                >
+                  {plan.featured && (
+                    <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#1B873F] px-3 py-0.5 text-[11px] font-bold text-white whitespace-nowrap">
+                      {plan.pill}
+                    </span>
+                  )}
+                  <div className="flex items-center justify-between gap-2 mt-1">
+                    <span className="text-xs font-bold uppercase tracking-wide text-[#1B873F]">
+                      {plan.name}
+                    </span>
+                    {isCurrent && (
+                      <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white whitespace-nowrap">
+                        ✓ Đang sử dụng
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-2 flex items-baseline gap-1.5">
+                    <span className="text-3xl font-extrabold text-[#132A1C] tabular-nums">
+                      {plan.priceLabel}
+                    </span>
+                    <span className="text-xs text-[#4A6355]">{plan.period}</span>
+                  </div>
+                  <p className="mt-2 text-xs text-[#2D4739]">{plan.description}</p>
+                  <div className="mt-3 rounded-lg bg-[#EFF7F0] px-2.5 py-1.5 text-[11px] font-semibold text-[#132A1C]">
+                    {plan.aiLabel}
+                  </div>
+                  {(plan.labDiscount > 0 || plan.qrDiscount > 0) && (
+                    <div className="mt-2 rounded-lg bg-amber-50 border border-amber-200/80 px-2.5 py-1 text-[11px] font-bold text-amber-900">
+                      Giảm {plan.labDiscount}% kiểm nghiệm · {plan.qrDiscount}% tem QR
+                    </div>
+                  )}
+                  <ul className="mt-4 space-y-2 text-xs text-[#2D4739] flex-1">
+                    {plan.features.map((feat) => (
+                      <li key={feat} className="flex items-start gap-2">
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1B873F] mt-0.5" />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <button
+                    type="button"
+                    disabled={isCurrent || wrongRole || isBusy}
+                    onClick={async () => {
+                      if (!onSelectPlan) return;
+                      setPlanMsg(null);
+                      setPendingPlanId(plan.id);
+                      const res = await onSelectPlan(plan.id);
+                      setPendingPlanId(null);
+                      if (res?.ok) {
+                        setPlanMsg({
+                          type: 'success',
+                          text: `Đã kích hoạt gói ${plan.name} (Demo).`,
+                        });
+                      } else if (res?.error) {
+                        setPlanMsg({ type: 'error', text: res.error });
+                      }
+                    }}
+                    className={`mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition ${
+                      isCurrent
+                        ? 'bg-emerald-100 text-emerald-800 cursor-default'
+                        : wrongRole
+                        ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                        : plan.featured
+                        ? 'bg-[#1B873F] text-white hover:bg-[#156B32]'
+                        : 'border border-[#1B873F] bg-white text-[#1B873F] hover:bg-[#EFF7F0]'
+                    }`}
+                  >
+                    {isBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    <span>
+                      {isCurrent
+                        ? 'Gói bạn đang sử dụng'
+                        : !currentUser
+                        ? 'Đăng nhập để mua gói'
+                        : wrongRole
+                        ? plan.role === 'farmer'
+                          ? 'Chỉ dành cho tài khoản Nông dân'
+                          : 'Chỉ dành cho tài khoản Doanh nghiệp'
+                        : plan.price === 0
+                        ? 'Chuyển về gói Cơ bản'
+                        : `Mua gói (Demo) · ${plan.priceLabel}`}
+                    </span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          {planMsg && (
+            <div
+              className={`mt-4 rounded-xl border px-4 py-2.5 text-center text-xs font-semibold ${
+                planMsg.type === 'success'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                  : 'border-rose-200 bg-rose-50 text-rose-800'
+              }`}
+            >
+              {planMsg.text}
+            </div>
+          )}
+
+          <p className="mt-5 text-center text-xs text-[#4A6355]">
+            Thanh toán đang ở chế độ Demo: bấm Mua gói sẽ kích hoạt ngay, không trừ tiền thật. AgriMentor không tự cấp chứng nhận thay tổ chức được công nhận.
+          </p>
         </div>
       </motion.section>
 
@@ -796,6 +925,37 @@ export default function LandingSections({ onOpenPortal, onSubmitLead }) {
             >
               Cho phép cookie
             </button>
+          </div>
+        </div>
+      )}
+      {showDecreeModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={() => setShowDecreeModal(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="text-base font-bold text-[#132A1C]">
+                Tóm tắt Nghị định 372/2026/NĐ-CP về Truy xuất nguồn gốc
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowDecreeModal(false)}
+                className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              >
+                Đóng
+              </button>
+            </div>
+            <ul className="list-disc pl-5 space-y-2 text-xs text-slate-700 leading-relaxed">
+              <li><strong>Hiệu lực bắt buộc từ 01/01/2027</strong> đối với nông sản chủ lực lưu thông siêu thị &amp; xuất khẩu.</li>
+              <li>Yêu cầu nhật ký canh tác điện tử có thời gian thực, thông tin vật tư, thời gian cách ly PHI và mã lô (Lot ID).</li>
+              <li>Mã QR truy xuất phải gắn định danh chống giả, liên kết được tới hồ sơ vùng trồng (PUC) và kết quả kiểm nghiệm an toàn thực phẩm (MRL/QCVN).</li>
+            </ul>
           </div>
         </div>
       )}

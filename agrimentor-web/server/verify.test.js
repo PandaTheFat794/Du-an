@@ -445,14 +445,14 @@ test('7. Expert-Enterprise bridge, demand management, offer cancellation, and En
       proposedPrice: '38.000đ/kg',
       proposedVolume: '18 tấn / vụ',
       recommendationId: recId,
-      endorsedByExpert: 'TS. Trần Văn Chuyên Gia',
+      endorsedByExpert: 'TS. Nguyễn Văn Nam',
       expertNote: 'Vùng cây ăn quả đạt Sơ kiểm 84% và đã có phiếu MRL Mức 2.',
       message: 'Đề nghị bao tiêu theo giới thiệu của chuyên gia.',
     },
   });
   assert.equal(offerFromRec.status, 201);
   assert.equal(offerFromRec.data.offer.proposedPrice, '38.000đ/kg');
-  assert.equal(offerFromRec.data.offer.endorsedByExpert, 'TS. Trần Văn Chuyên Gia');
+  assert.equal(offerFromRec.data.offer.endorsedByExpert, 'TS. Nguyễn Văn Nam');
 
   // E. Enterprise cancels pending offer -> status becomes 'Đã hủy' and can re-send
   const cancelRes = await reqJson(`/api/offers/${offerFromRec.data.offer.id}/cancel`, {
@@ -561,7 +561,7 @@ test('8. Multi-farmer isolation: separate plots, terrain/budget/plantingDate & l
   // Demo farmer (ACC-FARM-01) must remain untouched
   const demoToken = await loginAs('nongdan@agrimentor.vn');
   const demoBoot = await reqJson('/api/bootstrap', { token: demoToken });
-  assert.equal(demoBoot.data.farmProfile.cropId, 'tomato');
+  assert.equal(demoBoot.data.farmProfile.cropId, 'rice');
   assert.equal(
     demoBoot.data.logs.some((l) => l.material === 'Tưới nước sạch hộ mới'),
     false
@@ -575,4 +575,77 @@ test('8. Multi-farmer isolation: separate plots, terrain/budget/plantingDate & l
   assert.equal(guestAi.status, 200);
   assert.equal(guestAi.data.mode, 'basic-guest');
   assert.equal(guestAi.data.accessTier, 'basic');
+});
+
+test('9. Subscription plans & AI quota: demo accounts, 5/day limit on farmer_basic, instant upgrade to farmer_pro', async () => {
+  const farmerDemo = await reqJson('/api/auth/login', {
+    method: 'POST',
+    body: { identifier: 'nongdan@agrimentor.vn', password: '123456' },
+  });
+  assert.equal(farmerDemo.status, 200);
+  assert.equal(farmerDemo.data.user.plan, 'farmer_pro');
+
+  const entDemo = await reqJson('/api/auth/login', {
+    method: 'POST',
+    body: { identifier: 'doanhnghiep@agrimentor.vn', password: '123456' },
+  });
+  assert.equal(entDemo.status, 200);
+  assert.equal(entDemo.data.user.plan, 'enterprise');
+
+  const regBasic = await reqJson('/api/auth/register', {
+    method: 'POST',
+    body: {
+      role: 'farmer',
+      fullName: 'Hộ Nông Dân Gói Cơ Bản',
+      identifier: 'basicfarmer@agrimentor.vn',
+      password: 'password123',
+    },
+  });
+  assert.equal(regBasic.status, 201);
+  assert.equal(regBasic.data.user.plan, 'farmer_basic');
+  const basicToken = regBasic.data.token;
+
+  for (let i = 0; i < 5; i += 1) {
+    const aiTurn = await reqJson('/api/ai/chat', {
+      method: 'POST',
+      token: basicToken,
+      body: { question: 'Tưới nước cho lúa thế nào?', cropId: 'rice' },
+    });
+    assert.equal(aiTurn.status, 200);
+    assert.ok(!aiTurn.data.limitReached);
+    assert.equal(aiTurn.data.remaining, 4 - i);
+  }
+
+  const aiOverLimit = await reqJson('/api/ai/chat', {
+    method: 'POST',
+    token: basicToken,
+    body: { question: 'Tưới nước cho lúa thế nào?', cropId: 'rice' },
+  });
+  assert.equal(aiOverLimit.status, 200);
+  assert.equal(aiOverLimit.data.limitReached, true);
+  assert.equal(aiOverLimit.data.remaining, 0);
+
+  const wrongRoleRes = await reqJson('/api/me/plan', {
+    method: 'PUT',
+    token: basicToken,
+    body: { planId: 'enterprise' },
+  });
+  assert.equal(wrongRoleRes.status, 403);
+
+  const upgradeRes = await reqJson('/api/me/plan', {
+    method: 'PUT',
+    token: basicToken,
+    body: { planId: 'farmer_pro' },
+  });
+  assert.equal(upgradeRes.status, 200);
+  assert.equal(upgradeRes.data.user.plan, 'farmer_pro');
+
+  const aiProTurn = await reqJson('/api/ai/chat', {
+    method: 'POST',
+    token: basicToken,
+    body: { question: 'Tưới nước cho lúa thế nào?', cropId: 'rice' },
+  });
+  assert.equal(aiProTurn.status, 200);
+  assert.ok(!aiProTurn.data.limitReached);
+  assert.equal(aiProTurn.data.accessTier, 'pro');
 });

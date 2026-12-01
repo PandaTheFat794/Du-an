@@ -190,15 +190,15 @@ export function MiniFarmingCalendar({ plantingDate, logs = [], compact = false }
                   : isPlanting
                     ? 'border border-amber-400 bg-amber-50 text-amber-900 font-bold'
                     : hasLog
-                      ? 'bg-emerald-50 text-emerald-900'
+                      ? 'bg-sky-50 text-sky-900 font-bold'
                       : 'text-slate-700 hover:bg-slate-50'
               }`}
             >
               <span>{cell.day}</span>
               {hasLog && (
                 <span
-                  className={`h-1 w-1 rounded-full ${
-                    isToday ? 'bg-white' : 'bg-[#1B873F]'
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    isToday ? 'bg-sky-200' : 'bg-sky-600'
                   }`}
                 />
               )}
@@ -215,7 +215,7 @@ export function MiniFarmingCalendar({ plantingDate, logs = [], compact = false }
           <span className="h-2.5 w-2.5 rounded border border-amber-400 bg-amber-100" /> Xuống giống
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="h-2 w-2 rounded-full bg-[#1B873F]" /> Đã ghi nhật ký
+          <span className="h-2 w-2 rounded-full bg-sky-600" /> Đã ghi nhật ký
         </span>
       </div>
     </div>

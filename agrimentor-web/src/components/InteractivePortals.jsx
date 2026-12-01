@@ -30,6 +30,8 @@ export default function InteractivePortals({
   onOpenTrace,
   farmProfile,
   setFarmProfile,
+  savedFarmProfiles,
+  onSaveNewFarmProfile,
   logs,
   onAddLog,
   onDeleteLog,
@@ -50,6 +52,7 @@ export default function InteractivePortals({
   onVerifyAdminPasscode,
   onLogAiSafety,
   onAskAi,
+  onOpenPricing,
   onOpenChatbot,
   initialSubTab,
   tabSwitchSeq,
@@ -176,6 +179,8 @@ export default function InteractivePortals({
             apiOnline={apiOnline}
             farmProfile={farmProfile}
             setFarmProfile={setFarmProfile}
+            savedFarmProfiles={savedFarmProfiles}
+            onSaveNewFarmProfile={onSaveNewFarmProfile}
             logs={logs}
             onAddLog={onAddLog}
             onDeleteLog={onDeleteLog}
@@ -192,6 +197,7 @@ export default function InteractivePortals({
             onPublishBatch={onPublishBatch}
             onLogAiSafety={onLogAiSafety}
             onAskAi={onAskAi}
+            onOpenPricing={onOpenPricing}
             onOpenChatbot={onOpenChatbot}
             initialSubTab={initialSubTab}
             tabSwitchSeq={tabSwitchSeq}
@@ -209,6 +215,7 @@ export default function InteractivePortals({
         {activePortal === 'enterprise' && (
           <EnterprisePortal
             currentUser={currentUser}
+            onOpenPricing={onOpenPricing}
             demands={demands}
             onAddDemand={onAddDemand}
             onUpdateDemand={onUpdateDemand}
@@ -228,6 +235,7 @@ export default function InteractivePortals({
         {activePortal === 'expert' && (
           <ExpertAdminPortal
             currentUser={currentUser}
+            logs={logs}
             tickets={tickets}
             onReplyTicket={onReplyTicket}
             appointments={appointments}

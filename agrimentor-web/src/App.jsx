@@ -35,6 +35,8 @@ import {
   authenticateAccount,
 } from './utils/demoStore';
 import { apiRequest, getAuthToken, setAuthToken } from './utils/apiClient';
+import { getPlanById } from './data/mockData';
+import { scrollToAnchorWhenReady } from './utils/scrollToAnchor';
 
 const PORTAL_VIEWS = ['farmer', 'enterprise', 'expert'];
 
@@ -78,6 +80,9 @@ export default function App() {
   // Persistent shared domain state (synced from SQLite API when online, localStorage fallback)
   const [farmProfile, setFarmProfile] = useState(() =>
     loadState('farmProfile', INITIAL_FARM_PROFILE)
+  );
+  const [savedFarmProfiles, setSavedFarmProfiles] = useState(() =>
+    loadState('savedFarmProfiles', [INITIAL_FARM_PROFILE])
   );
   const [logs, setLogs] = useState(() =>
     loadState('logs', INITIAL_FARMING_LOGS)
@@ -128,6 +133,9 @@ export default function App() {
   const applyBootstrapPayload = (data) => {
     if (!data) return;
     if (data.farmProfile) setFarmProfile(data.farmProfile);
+    if (Array.isArray(data.savedFarmProfiles) && data.savedFarmProfiles.length > 0) {
+      setSavedFarmProfiles(data.savedFarmProfiles);
+    }
     if (Array.isArray(data.checkedIds)) setCheckedIds(data.checkedIds);
     if (Array.isArray(data.logs)) setLogs(data.logs);
     if (Array.isArray(data.batches)) setBatches(data.batches);
@@ -183,6 +191,7 @@ export default function App() {
   useEffect(() => saveState('accounts', accounts), [accounts]);
   useEffect(() => saveState('currentUser', currentUser), [currentUser]);
   useEffect(() => saveState('farmProfile', farmProfile), [farmProfile]);
+  useEffect(() => saveState('savedFarmProfiles', savedFarmProfiles), [savedFarmProfiles]);
   useEffect(() => saveState('logs', logs), [logs]);
   useEffect(() => saveState('checkedIds', checkedIds), [checkedIds]);
   useEffect(() => saveState('batches', batches), [batches]);
@@ -208,18 +217,17 @@ export default function App() {
       setIsNotificationOpen(false);
       return;
     }
-    const todayIso = getOffsetIsoDate(0);
     const seenKey = `agrimentor_daily_popup_seen_${currentUser.id}`;
     try {
-      const alreadySeenToday = window.localStorage.getItem(seenKey) === todayIso;
-      if (alreadySeenToday) {
+      const alreadySeen = window.sessionStorage.getItem(seenKey) === '1';
+      if (alreadySeen) {
         setShowDailyPopup(false);
       } else {
-        window.localStorage.setItem(seenKey, todayIso);
+        window.sessionStorage.setItem(seenKey, '1');
         setShowDailyPopup(true);
       }
     } catch {
-      setShowDailyPopup(false);
+      setShowDailyPopup(true);
     }
   }, [currentUser?.id]);
 
@@ -295,6 +303,46 @@ export default function App() {
       }
       return next;
     });
+  };
+
+  const handleSaveNewFarmProfile = async (profileInput, cropName) => {
+    if (apiOnline) {
+      try {
+        const res = await apiRequest('/api/farm/profiles', {
+          method: 'POST',
+          body: { farmProfile: profileInput, cropName },
+        });
+        if (res.profile) {
+          setSavedFarmProfiles((prev) => [res.profile, ...prev]);
+          setFarmProfile(res.profile);
+        }
+        if (res.listing) {
+          setFarmListings((prev) => [res.listing, ...prev]);
+        }
+        return { ok: true, profile: res.profile };
+      } catch (err) {
+        return { ok: false, error: err.message };
+      }
+    }
+    const localId = `PLOT-${Date.now().toString().slice(-6)}`;
+    const localProfile = { ...profileInput, id: localId };
+    const localListing = {
+      id: `FL-${Date.now().toString().slice(-6)}`,
+      batchCode: `AM-${(profileInput.cropId || 'CROP').toUpperCase().slice(0, 4)}-2026`,
+      farmName: localProfile.farmName,
+      region: `${localProfile.region} · ${localProfile.terrain}`,
+      cropId: localProfile.cropId,
+      cropName: cropName || localProfile.cropId,
+      areaHa: Number(localProfile.areaHa) || 0.5,
+      complianceScore: 0,
+      phiValid: true,
+      level2Status: 'Hồ sơ mới đăng ký',
+      estimatedYield: `${localProfile.areaHa || 0.5} ha · Vốn ${localProfile.capitalBudget}`,
+    };
+    setSavedFarmProfiles((prev) => [localProfile, ...prev]);
+    setFarmProfile(localProfile);
+    setFarmListings((prev) => [localListing, ...prev]);
+    return { ok: true, profile: localProfile };
   };
 
   const handleUpdateCheckedIds = (updater) => {
@@ -387,11 +435,19 @@ export default function App() {
 
   const handleLogout = (nextRole) => {
     const prevName = currentUser?.fullName;
+    const prevId = currentUser?.id;
     setAuthToken('');
     setAdminPasscode('');
     setCurrentUser(null);
     setIsNotificationOpen(false);
     setShowDailyPopup(false);
+    if (prevId) {
+      try {
+        window.sessionStorage.removeItem(`agrimentor_daily_popup_seen_${prevId}`);
+      } catch {
+        // Bỏ qua nếu sessionStorage bị chặn
+      }
+    }
     if (nextRole && PORTAL_VIEWS.includes(nextRole)) {
       openAuthView('login', nextRole);
     } else {
@@ -403,6 +459,68 @@ export default function App() {
         ? `Đã đăng xuất tài khoản ${prevName}.`
         : 'Đã đăng xuất thành công.'
     );
+  };
+
+  const handleSelectPlan = async (planId) => {
+    const plan = getPlanById(planId);
+    if (!plan) return { ok: false, error: 'Gói không hợp lệ.' };
+    if (!currentUser) {
+      try {
+        window.sessionStorage.setItem('agrimentor_pending_plan', planId);
+      } catch {
+        // Bỏ qua nếu sessionStorage bị chặn
+      }
+      openAuthView('login', plan.role);
+      return { ok: false, pendingLogin: true };
+    }
+    if (currentUser.role !== plan.role) {
+      return {
+        ok: false,
+        error:
+          plan.role === 'farmer'
+            ? 'Gói này chỉ dành cho tài khoản Nông dân.'
+            : 'Gói này chỉ dành cho tài khoản Doanh nghiệp.',
+      };
+    }
+    if (apiOnline) {
+      try {
+        const res = await apiRequest('/api/me/plan', {
+          method: 'PUT',
+          body: { planId },
+        });
+        setCurrentUser(res.user);
+      } catch (err) {
+        return { ok: false, error: err.message };
+      }
+    } else {
+      setCurrentUser((prev) => (prev ? { ...prev, plan: planId } : prev));
+      setAccounts((prev) =>
+        prev.map((acc) => (acc.id === currentUser.id ? { ...acc, plan: planId } : acc))
+      );
+    }
+    showToast(`Đã kích hoạt gói ${plan.name} (Demo).`);
+    return { ok: true };
+  };
+
+  useEffect(() => {
+    if (!currentUser) return;
+    let pending = '';
+    try {
+      pending = window.sessionStorage.getItem('agrimentor_pending_plan') || '';
+      if (pending) {
+        window.sessionStorage.removeItem('agrimentor_pending_plan');
+      }
+    } catch {
+      return;
+    }
+    if (pending) {
+      handleSelectPlan(pending).catch(() => {});
+    }
+  }, [currentUser?.id]);
+
+  const openPricing = () => {
+    navigateToView('landing');
+    scrollToAnchorWhenReady('bang-gia');
   };
 
   const handleResetDemo = async () => {
@@ -474,6 +592,43 @@ export default function App() {
       }
     }
     setLogs((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const handleUpdateLog = async (id, updatedFields) => {
+    if (apiOnline) {
+      try {
+        const res = await apiRequest(`/api/logs/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          body: updatedFields,
+        });
+        if (res?.log) {
+          setLogs((prev) => prev.map((item) => (item.id === id ? res.log : item)));
+          return { ok: true, log: res.log };
+        }
+      } catch (err) {
+        return { ok: false, error: err?.message || 'Không thể cập nhật nhật ký.' };
+      }
+    }
+    setLogs((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              ...updatedFields,
+              updatedAt: new Date().toISOString(),
+              editHistory: [
+                ...(item.editHistory || []),
+                {
+                  editedAt: new Date().toISOString(),
+                  prevMaterial: item.material,
+                  prevNote: item.note,
+                },
+              ],
+            }
+          : item
+      )
+    );
+    return { ok: true };
   };
 
   const handleEscalateToExpert = async ({ farmer, crop, question, imageDataUrl }) => {
@@ -1079,7 +1234,7 @@ export default function App() {
       complianceScore: listing.complianceScore,
       level2Status: listing.level2Status,
       expertUserId: currentUser?.id || 'ACC-EXP-01',
-      expertName: currentUser?.fullName || 'TS. Trần Văn Chuyên Gia',
+      expertName: currentUser?.fullName || 'TS. Nguyễn Văn Nam',
       expertSpecialty: currentUser?.specialty || '',
       technicalNote: payload.technicalNote,
       suggestedVolume: payload.suggestedVolume || listing.estimatedYield,
@@ -1111,12 +1266,9 @@ export default function App() {
     setShowDailyPopup(false);
     if (!currentUser?.id) return;
     try {
-      window.localStorage.setItem(
-        `agrimentor_daily_popup_seen_${currentUser.id}`,
-        getOffsetIsoDate(0)
-      );
+      window.sessionStorage.setItem(`agrimentor_daily_popup_seen_${currentUser.id}`, '1');
     } catch {
-      // Bỏ qua nếu localStorage bị chặn
+      // Bỏ qua nếu sessionStorage bị chặn
     }
   };
 
@@ -1233,6 +1385,8 @@ export default function App() {
               <LandingSections
                 onOpenPortal={navigateToView}
                 onSubmitLead={handleSubmitLead}
+                currentUser={currentUser}
+                onSelectPlan={handleSelectPlan}
               />
             ) : (
               <InteractivePortals
@@ -1246,8 +1400,11 @@ export default function App() {
                 onOpenTrace={openTracePage}
                 farmProfile={farmProfile}
                 setFarmProfile={handleUpdateFarmProfile}
+                savedFarmProfiles={savedFarmProfiles}
+                onSaveNewFarmProfile={handleSaveNewFarmProfile}
                 logs={logs}
                 onAddLog={handleAddLog}
+                onUpdateLog={handleUpdateLog}
                 onDeleteLog={handleDeleteLog}
                 checkedIds={checkedIds}
                 setCheckedIds={handleUpdateCheckedIds}
@@ -1266,6 +1423,7 @@ export default function App() {
                 onVerifyAdminPasscode={handleVerifyAdminPasscode}
                 onLogAiSafety={handleLogAiSafety}
                 onAskAi={handleAskAi}
+                onOpenPricing={openPricing}
                 onOpenChatbot={() => setIsChatbotOpen(true)}
                 initialSubTab={farmerTargetTab}
                 tabSwitchSeq={farmerTabSeq}
@@ -1303,6 +1461,7 @@ export default function App() {
           farmProfile={farmProfile}
           logs={logs}
           onAskAi={handleAskAi}
+          onOpenPricing={openPricing}
           onLogAiSafety={handleLogAiSafety}
           onEscalateToExpert={handleEscalateToExpert}
           onOpenExpertTab={() => navigateToView('farmer')}

@@ -66,6 +66,7 @@ function toUserDto(row) {
     organization: row.organization,
     region: row.region,
     specialty: row.specialty,
+    plan: row.plan || (row.role === 'farmer' ? 'farmer_basic' : 'none'),
     createdAt: row.created_at,
   };
 }
@@ -120,11 +121,15 @@ const CRITERIA_META = [
   { id: 'c3', weight: 12, mandatory: true },
   { id: 'c4', weight: 12, mandatory: true },
   { id: 'c5', weight: 12, mandatory: true },
-  { id: 'c6', weight: 8, mandatory: false },
-  { id: 'c7', weight: 8, mandatory: false },
-  { id: 'c8', weight: 8, mandatory: false },
-  { id: 'c9', weight: 8, mandatory: false },
-  { id: 'c10', weight: 8, mandatory: false },
+  { id: 'c6', weight: 7, mandatory: false },
+  { id: 'c7', weight: 7, mandatory: false },
+  { id: 'c8', weight: 6, mandatory: false },
+  { id: 'c9', weight: 3, mandatory: false },
+  { id: 'c10', weight: 3, mandatory: false },
+  { id: 'c11', weight: 3, mandatory: false },
+  { id: 'c12', weight: 3, mandatory: false },
+  { id: 'c13', weight: 4, mandatory: false },
+  { id: 'c14', weight: 4, mandatory: false },
 ];
 
 function inferExpertCategory(question = '') {
@@ -156,13 +161,13 @@ function calculateDaysBetweenIso(isoDateStr) {
 }
 
 function getFarmerLogs(db, userId = null) {
-  if (userId && userId !== 'ACC-FARM-01') {
+  if (userId && userId !== 'ACC-FARMER-01' && userId !== 'ACC-FARM-01') {
     return db
       .prepare('SELECT * FROM farming_logs WHERE user_id = ? ORDER BY date DESC, rowid DESC')
       .all(userId);
   }
   return db
-    .prepare("SELECT * FROM farming_logs WHERE user_id = 'ACC-FARM-01' OR user_id IS NULL ORDER BY date DESC, rowid DESC")
+    .prepare("SELECT * FROM farming_logs WHERE user_id IN ('ACC-FARMER-01', 'ACC-FARM-01') OR user_id IS NULL ORDER BY date DESC, rowid DESC")
     .all();
 }
 
@@ -190,8 +195,8 @@ function getOrCreateFarmerPlot(db, user = null) {
     'Đất phù sa đồng bằng',
     '20 – 50 triệu đ/vụ',
     0.5,
-    'tomato',
-    'VietGAP (TCVN 11892-1:2017)',
+    'rice',
+    'VietGAP (TCVN 11892-1:2026)',
     today,
     '[]',
     today
@@ -231,7 +236,16 @@ function computeServerCompliance(db, userId = null) {
   };
 }
 
-export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
+const PLAN_ROLES = {
+  farmer_basic: 'farmer',
+  farmer_pro: 'farmer',
+  enterprise: 'enterprise',
+};
+
+export function createApiServer({
+  dbPath = DEFAULT_DB_PATH,
+  aiBasicDailyLimit = Number(process.env.AGRIMENTOR_AI_BASIC_DAILY_LIMIT) || 5,
+} = {}) {
   const db = createDatabase(dbPath);
   seedDatabase(db, false);
 
@@ -312,10 +326,11 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
 
         const id = `ACC-${Date.now().toString().slice(-6)}`;
         const createdAt = getTodayIso();
+        const defaultPlan = role === 'farmer' ? 'farmer_basic' : 'none';
         db.prepare(`
-          INSERT INTO users (id, role, full_name, identifier, organization, region, specialty, password_hash, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).run(id, role, fullName, identifier, organization, region, specialty, hashPassword(password), createdAt);
+          INSERT INTO users (id, role, full_name, identifier, organization, region, specialty, plan, password_hash, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(id, role, fullName, identifier, organization, region, specialty, defaultPlan, hashPassword(password), createdAt);
 
         const user = toUserDto(db.prepare('SELECT * FROM users WHERE id = ?').get(id));
         if (role === 'farmer') {
@@ -354,12 +369,39 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
         return;
       }
 
+      // 4b. Subscription Plan (Demo mode instant switch)
+      if (req.method === 'PUT' && pathname === '/api/me/plan') {
+        const user = requireAuth(req, res);
+        if (!user) return;
+        const body = await readJsonBody(req);
+        const planId = String(body.planId || '').trim();
+        const requiredRole = PLAN_ROLES[planId];
+        if (!requiredRole) {
+          sendJson(res, 400, { error: 'Gói không hợp lệ.' });
+          return;
+        }
+        if (user.role !== requiredRole) {
+          sendJson(res, 403, {
+            error:
+              requiredRole === 'farmer'
+                ? 'Gói này chỉ dành cho tài khoản Nông dân.'
+                : 'Gói này chỉ dành cho tài khoản Doanh nghiệp.',
+          });
+          return;
+        }
+        db.prepare('UPDATE users SET plan = ? WHERE id = ?').run(planId, user.id);
+        const updatedRow = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
+        sendJson(res, 200, { user: toUserDto(updatedRow) });
+        return;
+      }
+
       // 5. Bootstrap snapshot from SQLite
       if (req.method === 'GET' && pathname === '/api/bootstrap') {
         const authUser = getOptionalAuthUser(req);
         const plot = getOrCreateFarmerPlot(db, authUser);
-        const logs = getFarmerLogs(db, authUser?.role === 'farmer' ? authUser.id : 'ACC-FARM-01').map((r) => ({
+        const logs = getFarmerLogs(db, authUser?.role === 'farmer' ? authUser.id : 'ACC-FARMER-01').map((r) => ({
           id: r.id,
+          farmId: r.farm_id || null,
           date: r.date,
           type: r.type,
           material: r.material,
@@ -504,10 +546,31 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
             createdAt: r.created_at,
           }));
         const leadsRow = db.prepare('SELECT COUNT(*) AS cnt FROM contact_leads').get();
+        const plotRows =
+          authUser?.role === 'farmer'
+            ? authUser.id === 'ACC-FARM-01'
+              ? db.prepare("SELECT * FROM farms_plots WHERE user_id = ? OR id = 'PLOT-01' ORDER BY rowid DESC").all(authUser.id)
+              : db.prepare('SELECT * FROM farms_plots WHERE user_id = ? ORDER BY rowid DESC').all(authUser.id)
+            : plot
+              ? [plot]
+              : [];
+        const savedFarmProfiles = plotRows.map((p) => ({
+          id: p.id,
+          farmName: p.farm_name,
+          pucCode: p.puc_code || '',
+          region: p.region,
+          terrain: p.terrain || 'Đất phù sa đồng bằng',
+          capitalBudget: p.capital_budget || '20 – 50 triệu đ/vụ',
+          areaHa: p.area_ha,
+          cropId: p.crop_id,
+          targetStandard: p.target_standard,
+          plantingDate: p.planting_date,
+        }));
 
         sendJson(res, 200, {
           farmProfile: plot
             ? {
+                id: plot.id,
                 farmName: plot.farm_name,
                 region: plot.region,
                 terrain: plot.terrain || 'Đất phù sa đồng bằng',
@@ -518,6 +581,7 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
                 plantingDate: plot.planting_date,
               }
             : null,
+          savedFarmProfiles,
           checkedIds: plot ? JSON.parse(plot.checked_ids_json || '[]') : [],
           logs,
           batches,
@@ -586,11 +650,12 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
           : JSON.parse(currentPlot?.checked_ids_json || '[]');
         db.prepare(`
           UPDATE farms_plots
-          SET user_id = ?, farm_name = ?, region = ?, terrain = ?, capital_budget = ?, area_ha = ?, crop_id = ?, target_standard = ?, planting_date = ?, checked_ids_json = ?, updated_at = ?
+          SET user_id = ?, farm_name = ?, puc_code = ?, region = ?, terrain = ?, capital_budget = ?, area_ha = ?, crop_id = ?, target_standard = ?, planting_date = ?, checked_ids_json = ?, updated_at = ?
           WHERE id = ?
         `).run(
           user.id,
           profile.farmName || currentPlot.farm_name,
+          String(profile.pucCode ?? currentPlot.puc_code ?? '').trim(),
           profile.region || currentPlot.region,
           profile.terrain || currentPlot.terrain || 'Đất phù sa đồng bằng',
           profile.capitalBudget || currentPlot.capital_budget || '20 – 50 triệu đ/vụ',
@@ -606,6 +671,92 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
         return;
       }
 
+      if (req.method === 'POST' && pathname === '/api/farm/profiles') {
+        const user = requireAuth(req, res, ['farmer']);
+        if (!user) return;
+        const body = await readJsonBody(req);
+        const profile = body.farmProfile || {};
+        const plotId = `PLOT-${Date.now().toString().slice(-6)}`;
+        const today = getTodayIso();
+        const farmName = String(profile.farmName || user.fullName || 'Vườn canh tác mới').trim();
+        const region = String(profile.region || user.region || 'Đồng bằng sông Hồng').trim();
+        const terrain = String(profile.terrain || 'Đất phù sa đồng bằng').trim();
+        const capitalBudget = String(profile.capitalBudget || '20 – 50 triệu đ/vụ').trim();
+        const areaHa = Number(profile.areaHa) || 0.5;
+        const cropId = String(profile.cropId || 'rice').trim();
+        const cropName = String(body.cropName || cropId).trim();
+        const targetStandard = String(profile.targetStandard || 'VietGAP (TCVN 11892-1:2026)').trim();
+        const plantingDate = String(profile.plantingDate || today).trim();
+
+        db.prepare(`
+          INSERT INTO farms_plots (id, user_id, farm_name, puc_code, region, terrain, capital_budget, area_ha, crop_id, target_standard, planting_date, checked_ids_json, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          plotId,
+          user.id,
+          farmName,
+          String(profile.pucCode || '').trim(),
+          region,
+          terrain,
+          capitalBudget,
+          areaHa,
+          cropId,
+          targetStandard,
+          plantingDate,
+          '[]',
+          today
+        );
+
+        const listingId = `FL-${Date.now().toString().slice(-6)}`;
+        const batchCode = `AM-${cropId.toUpperCase().slice(0, 4)}-${today.slice(0, 4)}-${Date.now().toString().slice(-3)}`;
+        const serverCompliance = computeServerCompliance(db, user.id);
+        db.prepare(`
+          INSERT INTO farm_listings (id, batch_code, farm_name, region, crop_id, crop_name, area_ha, compliance_score, phi_valid, level2_status, estimated_yield)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          listingId,
+          batchCode,
+          farmName,
+          `${region} · ${terrain}`,
+          cropId,
+          cropName,
+          areaHa,
+          serverCompliance.totalScore,
+          serverCompliance.phiValid ? 1 : 0,
+          'Hồ sơ mới đăng ký',
+          `${areaHa} ha · Vốn ${capitalBudget}`
+        );
+
+        const createdProfile = {
+          id: plotId,
+          farmName,
+          pucCode: String(profile.pucCode || '').trim(),
+          region,
+          terrain,
+          capitalBudget,
+          areaHa,
+          cropId,
+          targetStandard,
+          plantingDate,
+        };
+        const createdListing = {
+          id: listingId,
+          batchCode,
+          farmName,
+          region: `${region} · ${terrain}`,
+          cropId,
+          cropName,
+          areaHa,
+          complianceScore: serverCompliance.totalScore,
+          phiValid: serverCompliance.phiValid,
+          level2Status: 'Hồ sơ mới đăng ký',
+          estimatedYield: `${areaHa} ha · Vốn ${capitalBudget}`,
+        };
+
+        sendJson(res, 201, { ok: true, profile: createdProfile, listing: createdListing });
+        return;
+      }
+
       // 9. Farming Logs (POST / DELETE)
       if (req.method === 'POST' && pathname === '/api/logs') {
         const user = requireAuth(req, res, ['farmer']);
@@ -615,14 +766,24 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
           sendJson(res, 400, { error: 'Thiếu thông tin nhật ký bắt buộc.' });
           return;
         }
+        if (body.type === 'harvest') {
+          const compliance = computeServerCompliance(db, user.id);
+          if (!compliance.phiValid) {
+            sendJson(res, 400, {
+              error: 'Chưa đủ thời gian cách ly PHI — hệ thống khóa ghi hoạt động Thu hoạch.',
+            });
+            return;
+          }
+        }
         const id = `LOG-${Date.now().toString().slice(-6)}`;
         const createdAt = body.createdAt || `${body.date} 08:00`;
         db.prepare(`
-          INSERT INTO farming_logs (id, user_id, date, type, material, phi_days, note, image_data_url, warning, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          INSERT INTO farming_logs (id, user_id, farm_id, date, type, material, phi_days, note, image_data_url, warning, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
           id,
           user.id,
+          body.farmId || null,
           body.date,
           body.type,
           String(body.material).trim(),
@@ -635,6 +796,7 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
         sendJson(res, 201, {
           log: {
             id,
+            farmId: body.farmId || null,
             date: body.date,
             type: body.type,
             material: String(body.material).trim(),
@@ -643,6 +805,77 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
             imageDataUrl: body.imageDataUrl || null,
             warning: body.warning || null,
             createdAt,
+          },
+        });
+        return;
+      }
+
+      if (req.method === 'PUT' && pathname.startsWith('/api/logs/')) {
+        const user = requireAuth(req, res, ['farmer']);
+        if (!user) return;
+        const id = decodeURIComponent(pathname.slice('/api/logs/'.length));
+        const existing =
+          user.id === 'ACC-FARM-01'
+            ? db.prepare('SELECT * FROM farming_logs WHERE id = ? AND (user_id = ? OR user_id IS NULL)').get(id, user.id)
+            : db.prepare('SELECT * FROM farming_logs WHERE id = ? AND user_id = ?').get(id, user.id);
+        if (!existing) {
+          sendJson(res, 404, { error: 'Không tìm thấy dòng nhật ký.' });
+          return;
+        }
+        const createdTime = new Date(String(existing.created_at || existing.date).replace(' ', 'T')).getTime();
+        if (Number.isFinite(createdTime) && Date.now() - createdTime > 24 * 60 * 60 * 1000) {
+          sendJson(res, 403, { error: 'Chỉ được chỉnh sửa nhật ký trong vòng 24 giờ kể từ lúc tạo.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (!body.material || !body.date || !body.type) {
+          sendJson(res, 400, { error: 'Thiếu thông tin nhật ký bắt buộc.' });
+          return;
+        }
+        const history = (() => {
+          try {
+            return existing.edit_history_json ? JSON.parse(existing.edit_history_json) : [];
+          } catch {
+            return [];
+          }
+        })();
+        const nowIso = new Date().toISOString();
+        history.push({
+          editedAt: nowIso,
+          prevDate: existing.date,
+          prevType: existing.type,
+          prevMaterial: existing.material,
+          prevPhiDays: Number(existing.phi_days) || 0,
+          prevNote: existing.note || '',
+        });
+        db.prepare(`
+          UPDATE farming_logs
+          SET date = ?, type = ?, material = ?, phi_days = ?, note = ?, warning = ?, updated_at = ?, edit_history_json = ?
+          WHERE id = ?
+        `).run(
+          body.date,
+          body.type,
+          String(body.material).trim(),
+          Number(body.phiDays) || 0,
+          String(body.note || '').trim(),
+          body.warning || null,
+          nowIso,
+          JSON.stringify(history),
+          id
+        );
+        sendJson(res, 200, {
+          log: {
+            id,
+            date: body.date,
+            type: body.type,
+            material: String(body.material).trim(),
+            phiDays: Number(body.phiDays) || 0,
+            note: String(body.note || '').trim(),
+            imageDataUrl: existing.image_data_url || null,
+            warning: body.warning || null,
+            createdAt: existing.created_at,
+            updatedAt: nowIso,
+            editHistory: history,
           },
         });
         return;
@@ -858,27 +1091,29 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
             ? `Yêu cầu xác minh Mức 2 từ Doanh nghiệp: ${user.organization || user.fullName}`
             : '');
         db.prepare(`
-          INSERT INTO compliance_level2_requests (id, batch_code, farm_name, crop_name, partner_id, partner_name, sample_types_json, expected_date, status, result_note, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          INSERT INTO compliance_level2_requests (id, batch_code, farm_name, crop_name, partner_id, partner_name, sample_types_json, expected_date, status, result_note, created_at, sample_weight, delivery_method)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
           id,
           body.batchCode,
           body.farmName || user.fullName,
-          body.cropName || 'Cà chua / Dưa chuột',
+          body.cropName || 'Cây lúa',
           body.partnerId || 'lab1',
           body.partnerName || 'Trung tâm Kiểm nghiệm Nông sản Vùng 1',
           JSON.stringify(body.sampleTypes || ['Nông sản (dư lượng MRL)']),
           body.expectedDate || createdAt,
           'Chờ tiếp nhận',
           resultNote,
-          createdAt
+          createdAt,
+          String(body.sampleWeight || '').trim(),
+          String(body.deliveryMethod || '').trim()
         );
         sendJson(res, 201, {
           request: {
             id,
             batchCode: body.batchCode,
             farmName: body.farmName || user.fullName,
-            cropName: body.cropName || 'Cà chua / Dưa chuột',
+            cropName: body.cropName || 'Cây lúa',
             partnerId: body.partnerId || 'lab1',
             partnerName: body.partnerName || 'Trung tâm Kiểm nghiệm Nông sản Vùng 1',
             sampleTypes: body.sampleTypes || ['Nông sản (dư lượng MRL)'],
@@ -886,6 +1121,8 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
             status: 'Chờ tiếp nhận',
             resultNote,
             createdAt,
+            sampleWeight: String(body.sampleWeight || '').trim(),
+            deliveryMethod: String(body.deliveryMethod || '').trim(),
           },
         });
         return;
@@ -919,10 +1156,35 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
         return;
       }
 
-      // 14. AI Chat (Public basic mode for guests, deep RAG + Gemini mode when logged in) & AI Safety Logs
+      // 14. AI Chat (Public basic mode for guests, quota-limited basic for farmer_basic, full RAG + Gemini for Pro/Enterprise/Expert) & AI Safety Logs
       if (req.method === 'POST' && pathname === '/api/ai/chat') {
         const user = getOptionalAuthUser(req);
         const body = await readJsonBody(req);
+        const basicOnly = Boolean(body.basicOnly);
+        const isBasicFarmer =
+          !basicOnly && Boolean(user) && user.role === 'farmer' && user.plan !== 'farmer_pro';
+        const fullAccess = !basicOnly && Boolean(user) && !isBasicFarmer;
+        const today = getTodayIso();
+
+        if (isBasicFarmer) {
+          const usageRow = db
+            .prepare('SELECT count FROM ai_usage WHERE user_id = ? AND usage_date = ?')
+            .get(user.id, today);
+          const used = usageRow ? Number(usageRow.count) : 0;
+          if (used >= aiBasicDailyLimit) {
+            sendJson(res, 200, {
+              limitReached: true,
+              answer: null,
+              error: `Gói Nông dân Cơ bản đã dùng hết ${aiBasicDailyLimit}/${aiBasicDailyLimit} lượt hỏi AI hôm nay. Nâng cấp Nông dân Pro để hỏi AI không giới hạn, phân tích ảnh và ưu tiên phản hồi nhanh.`,
+              accessTier: 'basic',
+              remaining: 0,
+              dailyLimit: aiBasicDailyLimit,
+              plan: user.plan,
+            });
+            return;
+          }
+        }
+
         const result = await askAgriMentorAi({
           question: body.question,
           cropId: body.cropId,
@@ -934,10 +1196,24 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
           capitalBudget: body.capitalBudget,
           areaHa: body.areaHa,
           phiStatus: body.phiStatus,
-          imageDataUrl: user ? body.imageDataUrl : null,
-          history: user ? body.history : [],
-          isAuthenticated: Boolean(user),
+          imageDataUrl: fullAccess ? body.imageDataUrl : null,
+          history: fullAccess ? body.history : [],
+          isAuthenticated: fullAccess,
         });
+
+        let remaining = null;
+        if (isBasicFarmer) {
+          db.prepare(`
+            INSERT INTO ai_usage (user_id, usage_date, count)
+            VALUES (?, ?, 1)
+            ON CONFLICT(user_id, usage_date) DO UPDATE SET count = count + 1
+          `).run(user.id, today);
+          const updatedUsage = db
+            .prepare('SELECT count FROM ai_usage WHERE user_id = ? AND usage_date = ?')
+            .get(user.id, today);
+          const newCount = updatedUsage ? Number(updatedUsage.count) : 1;
+          remaining = Math.max(0, aiBasicDailyLimit - newCount);
+        }
 
         let safetyLog = null;
         if (user && result.riskLevel !== 'Thấp') {
@@ -950,7 +1226,7 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
           `).run(
             id,
-            body.cropName || 'Cà chua / Dưa chuột',
+            body.cropName || 'Cây lúa',
             String(body.question || 'Ảnh cây trồng').trim(),
             result.answer,
             result.riskLevel,
@@ -960,7 +1236,7 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
           );
           safetyLog = {
             id,
-            crop: body.cropName || 'Cà chua / Dưa chuột',
+            crop: body.cropName || 'Cây lúa',
             question: String(body.question || 'Ảnh cây trồng').trim(),
             aiResponse: result.answer,
             riskLevel: result.riskLevel,
@@ -974,7 +1250,10 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
           ...result,
           safetyLog,
           userId: user?.id || null,
-          accessTier: user ? 'pro' : 'basic',
+          accessTier: fullAccess ? 'pro' : 'basic',
+          remaining,
+          dailyLimit: isBasicFarmer ? aiBasicDailyLimit : null,
+          plan: user?.plan || null,
         });
         return;
       }

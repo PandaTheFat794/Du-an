@@ -13,7 +13,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { BANNED_OR_RISKY_KEYWORDS, PILOT_CROPS } from '../data/mockData';
+import { BANNED_OR_RISKY_KEYWORDS, PILOT_CROPS, AI_BASIC_DAILY_LIMIT } from '../data/mockData';
 import {
   calculateDaysBetween,
   compressImageFile,
@@ -40,6 +40,7 @@ export default function FloatingChatbot({
   farmProfile,
   logs = [],
   onAskAi,
+  onOpenPricing,
   onLogAiSafety,
   onEscalateToExpert,
   onOpenExpertTab,
@@ -57,6 +58,8 @@ export default function FloatingChatbot({
   const chatEndRef = useRef(null);
 
   const isLoggedIn = Boolean(currentUser);
+  const isProTier = isLoggedIn && !(currentUser?.role === 'farmer' && currentUser?.plan !== 'farmer_pro');
+  const [aiQuota, setAiQuota] = useState({ remaining: AI_BASIC_DAILY_LIMIT, dailyLimit: AI_BASIC_DAILY_LIMIT });
   const selectedCrop =
     PILOT_CROPS.find((c) => c.id === farmProfile?.cropId) || PILOT_CROPS[0];
   const cropAgeDays = calculateDaysBetween(farmProfile?.plantingDate);
@@ -66,34 +69,24 @@ export default function FloatingChatbot({
     ) || selectedCrop.stages[selectedCrop.stages.length - 1];
   const phiStatus = getLatestSprayPhiStatus(logs);
 
-  const defaultGreeting = isLoggedIn
-    ? {
-        role: 'ai',
-        text: `Chào ${currentUser.fullName || farmProfile?.farmName || 'bạn'}, chế độ Chuyên sâu đã bật. Tôi đang theo dõi ${selectedCrop.name} (${cropAgeDays} ngày tuổi · ${farmProfile?.targetStandard || 'VietGAP'}). Bạn cần kiểm tra phân bón, chẩn đoán ảnh lá hay ngày cách ly PHI?`,
-        source: `${farmProfile?.targetStandard || 'VietGAP'} · Chế độ Chuyên sâu`,
-        mode: 'pro',
-      }
-    : {
-        role: 'ai',
-        text: 'Xin chào! Tôi là trợ lý AgriMentor (chế độ Cơ bản). Bạn có thể hỏi nhanh về VietGAP, thời gian cách ly PHI hoặc kiểm tra vật tư cấm. Hãy đăng nhập để mở khóa tư vấn chuyên sâu theo vườn, phân tích ảnh lá cây và kết nối Chuyên gia thật.',
-        source: 'AgriMentor · Chế độ Cơ bản',
-        mode: 'basic-guest',
-      };
+  const defaultGreeting = {
+    role: 'ai',
+    text: 'Xin chào! Bong bóng chat nhanh chỉ hỗ trợ hỏi đáp cơ bản về VietGAP, thời gian cách ly PHI và kiểm tra vật tư cấm. Để tư vấn chuyên sâu theo vườn, phân tích ảnh lá bệnh và kết nối Chuyên gia thật, hãy đăng nhập và sử dụng mục Tư vấn chuyên gia.',
+    source: 'AgriMentor · Hỏi đáp Cơ bản',
+    mode: 'basic-guest',
+  };
 
   const messages = chatMessages.length > 0 ? chatMessages : [defaultGreeting];
 
   useEffect(() => {
     if (!setChatMessages) return;
     setChatMessages((prev) => {
-      if (prev.length === 1 && prev[0]?.role === 'ai') {
-        const expectedMode = isLoggedIn ? 'pro' : 'basic-guest';
-        if (prev[0].mode !== expectedMode) {
-          return [defaultGreeting];
-        }
+      if (prev.length === 1 && prev[0]?.role === 'ai' && prev[0].mode !== 'basic-guest') {
+        return [defaultGreeting];
       }
       return prev;
     });
-  }, [isLoggedIn, currentUser?.id]);
+  }, [isLoggedIn, currentUser?.id, currentUser?.plan]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -202,12 +195,31 @@ export default function FloatingChatbot({
           terrain: farmProfile?.terrain || '',
           capitalBudget: farmProfile?.capitalBudget || '',
           areaHa: farmProfile?.areaHa || '',
-          phiStatus: isLoggedIn ? phiStatus : null,
-          imageDataUrl: attachedImg,
-          history: isLoggedIn
-            ? messages.slice(-6).map((m) => ({ role: m.role, text: m.text }))
-            : [],
+          phiStatus: null,
+          imageDataUrl: null,
+          history: [],
+          basicOnly: true,
         });
+        if (apiRes?.remaining !== null && apiRes?.remaining !== undefined) {
+          setAiQuota({
+            remaining: apiRes.remaining,
+            dailyLimit: apiRes.dailyLimit || AI_BASIC_DAILY_LIMIT,
+          });
+        }
+        if (apiRes?.limitReached) {
+          await waitMinThinking();
+          setMessages((prev) => [
+            ...prev,
+            {
+              role: 'ai',
+              text: apiRes.error,
+              source: 'Giới hạn gói Nông dân Cơ bản',
+              isRisky: false,
+              mode: 'basic-limit',
+            },
+          ]);
+          return;
+        }
         if (apiRes && apiRes.answer) {
           await waitMinThinking();
           setMessages((prev) => [
@@ -319,6 +331,7 @@ export default function FloatingChatbot({
   const getModeLabel = (mode) => {
     if (mode === 'gemini-rag') return { label: 'Chuyên gia số RAG', cls: 'bg-emerald-100 text-emerald-800' };
     if (mode === 'basic-guest') return { label: 'Chế độ Cơ bản', cls: 'bg-slate-200 text-slate-700' };
+    if (mode === 'basic-limit') return { label: 'Hết lượt Cơ bản', cls: 'bg-amber-100 text-amber-800' };
     if (mode === 'safety-guardrail') return { label: 'Cảnh báo an toàn', cls: 'bg-rose-100 text-rose-800' };
     return { label: 'Kho tri thức cục bộ', cls: 'bg-amber-100 text-amber-800' };
   };
@@ -343,20 +356,14 @@ export default function FloatingChatbot({
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <h3 className="text-sm font-bold truncate">Trợ lý AgriMentor</h3>
-                    {isLoggedIn ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold text-white ring-1 ring-white/30">
-                        <Sparkles className="h-2.5 w-2.5" /> Chuyên sâu
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-50">
-                        Cơ bản
-                      </span>
-                    )}
+                    <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-50">
+                      Cơ bản
+                    </span>
                   </div>
                   <p className="text-[11px] text-emerald-50/90 truncate">
                     {isLoggedIn
-                      ? `${currentUser.fullName} · ${selectedCrop.name} (${cropAgeDays} ngày)`
-                      : 'Khách · Đăng nhập để mở khóa phân tích vườn & ảnh'}
+                      ? `${currentUser.fullName} · Hỏi đáp cơ bản (vào M1/M4 để tư vấn chuyên sâu)`
+                      : 'Khách · Đăng nhập & vào Tư vấn chuyên gia để phân tích sâu'}
                   </p>
                 </div>
               </div>
@@ -548,17 +555,13 @@ export default function FloatingChatbot({
                 <button
                   type="button"
                   onClick={() => {
-                    if (!isLoggedIn) {
-                      setNotice('Đăng nhập để tải ảnh lá cây chẩn đoán sâu bệnh.');
-                      return;
-                    }
-                    chatFileRef.current?.click();
+                    setNotice(
+                      isLoggedIn
+                        ? 'Phân tích ảnh chỉ hỗ trợ trong mục Tư vấn chuyên sâu (M1/M4).'
+                        : 'Đăng nhập và vào mục Tư vấn chuyên sâu để tải ảnh phân tích.'
+                    );
                   }}
-                  title={
-                    isLoggedIn
-                      ? 'Tải ảnh cây trồng'
-                      : 'Đăng nhập để tải ảnh phân tích chuyên sâu'
-                  }
+                  title="Phân tích ảnh chỉ có trong Tư vấn chuyên sâu"
                   aria-label="Tải ảnh cây trồng"
                   className={`relative rounded-xl border p-2 transition ${
                     isLoggedIn
@@ -591,9 +594,7 @@ export default function FloatingChatbot({
                   placeholder={
                     isListening
                       ? 'Đang nghe giọng nói...'
-                      : isLoggedIn
-                        ? 'Hỏi chuyên sâu về phân bón, sâu bệnh, PHI...'
-                        : 'Hỏi cơ bản về VietGAP, PHI...'
+                      : 'Hỏi cơ bản về VietGAP, PHI...'
                   }
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                 />
@@ -608,6 +609,23 @@ export default function FloatingChatbot({
               </form>
 
               {notice && <p className="text-[11px] text-amber-700">{notice}</p>}
+              <div className="flex items-center justify-between text-[11px] pt-0.5 text-slate-600">
+                <span>Bong bóng chỉ hỗ trợ hỏi cơ bản</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    if (isLoggedIn) {
+                      onOpenExpertTab?.();
+                    } else {
+                      onOpenAuth?.('login', 'farmer');
+                    }
+                  }}
+                  className="font-bold text-[#1B873F] underline hover:text-[#156B32]"
+                >
+                  {isLoggedIn ? 'Mở Tư vấn chuyên sâu →' : 'Đăng nhập Tư vấn →'}
+                </button>
+              </div>
             </div>
           </motion.div>
         )}
@@ -619,7 +637,7 @@ export default function FloatingChatbot({
         onClick={onToggle}
         className="flex h-14 w-14 items-center justify-center rounded-full bg-[#1B873F] text-white shadow-xl hover:bg-[#156d32] transition-all ring-4 ring-emerald-500/20"
         aria-label="Mở trợ lý AI AgriMentor"
-        title={isOpen ? 'Đóng trợ lý AI' : `Trợ lý AgriMentor (${isLoggedIn ? 'Chuyên sâu' : 'Cơ bản'})`}
+        title={isOpen ? 'Đóng trợ lý AI' : 'Trợ lý AgriMentor (Hỏi đáp Cơ bản)'}
       >
         {isOpen ? (
           <X className="h-6 w-6" />

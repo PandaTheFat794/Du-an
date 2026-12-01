@@ -17,6 +17,9 @@ import {
   Download,
   Printer,
   Trash2,
+  Copy,
+  Pencil,
+  Search,
   Star,
   UserCheck,
   ExternalLink,
@@ -29,6 +32,7 @@ import {
   MapPin,
   Mountain,
   Wallet,
+  Loader2,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
@@ -38,9 +42,16 @@ import {
   EXPERT_CATEGORIES,
   INSPECTION_PARTNERS,
   STANDARD_GUIDES,
+  TARGET_STANDARD_OPTIONS,
   FARM_REGION_OPTIONS,
   FARM_TERRAIN_OPTIONS,
   FARM_CAPITAL_OPTIONS,
+  AI_BASIC_DAILY_LIMIT,
+  LEVEL2_BASE_FEE,
+  QR_STAMP_BASE_PRICE,
+  getPlanById,
+  applyDiscount,
+  formatVnd,
 } from '../../data/mockData';
 import {
   MiniFarmingCalendar,
@@ -61,11 +72,15 @@ import {
 } from '../../utils/demoStore';
 
 export default function FarmerPortal({
+  currentUser,
   apiOnline = true,
   farmProfile,
   setFarmProfile,
+  savedFarmProfiles = [],
+  onSaveNewFarmProfile,
   logs,
   onAddLog,
+  onUpdateLog,
   onDeleteLog,
   checkedIds,
   setCheckedIds,
@@ -80,6 +95,7 @@ export default function FarmerPortal({
   onPublishBatch,
   onLogAiSafety,
   onAskAi,
+  onOpenPricing,
   onOpenChatbot,
   initialSubTab,
   tabSwitchSeq = 0,
@@ -108,6 +124,24 @@ export default function FarmerPortal({
   const [speechNotice, setSpeechNotice] = useState('');
   const [escalateNotice, setEscalateNotice] = useState('');
   const [quickLogNotice, setQuickLogNotice] = useState('');
+  const [profileSaveNotice, setProfileSaveNotice] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [aiQuota, setAiQuota] = useState({ remaining: AI_BASIC_DAILY_LIMIT, dailyLimit: AI_BASIC_DAILY_LIMIT });
+  const [criteriaEvidence, setCriteriaEvidence] = useState({});
+  const [activeEvidenceId, setActiveEvidenceId] = useState(null);
+  const evidenceFileRef = useRef(null);
+
+  const normalizedFarmName = String(farmProfile.farmName || '').trim().toLowerCase();
+  const isDuplicateProfileName =
+    Boolean(normalizedFarmName) &&
+    savedFarmProfiles.some(
+      (p) =>
+        p.id !== farmProfile.id &&
+        String(p.farmName || '').trim().toLowerCase() === normalizedFarmName
+    );
+  const [selectedLogFarmId, setSelectedLogFarmId] = useState(
+    farmProfile.id || savedFarmProfiles[0]?.id || ''
+  );
   const [showCalendar, setShowCalendar] = useState(false);
   const clock = useRealtimeClock(subTab === 'ai');
   const chatFileRef = useRef(null);
@@ -169,7 +203,7 @@ export default function FarmerPortal({
   };
   const standardGuide =
     STANDARD_GUIDES[farmProfile.targetStandard] ||
-    STANDARD_GUIDES['VietGAP (TCVN 11892-1:2017)'];
+    STANDARD_GUIDES['VietGAP (TCVN 11892-1:2026)'];
   const [batchError, setBatchError] = useState('');
 
   // M3 Log Form state
@@ -180,7 +214,27 @@ export default function FarmerPortal({
     phiDays: 7,
     note: '',
     imageDataUrl: null,
+    dosage: '',
+    method: '',
+    waterSource: '',
+    plotCode: farmProfile.pucCode || 'Lô A1',
+    operatorName: currentUser?.fullName || 'Hộ nông dân Thí điểm #01',
+    pestTarget: '',
+    harvestYield: '',
+    harvestLot: '',
+    riceSeedKg: '',
+    awdWaterCm: '',
+    flowerOrBagDate: '',
+    eudrPolygon: '',
+    tappingMode: 'D3',
   });
+  const [editingLogId, setEditingLogId] = useState(null);
+  const [logEditError, setLogEditError] = useState('');
+  const [logSearch, setLogSearch] = useState('');
+  const [logTypeFilter, setLogTypeFilter] = useState('all');
+  const [logDateFrom, setLogDateFrom] = useState('');
+  const [logDateTo, setLogDateTo] = useState('');
+  const [gpsLabel, setGpsLabel] = useState('');
   const logFileRef = useRef(null);
 
   // M5 QR + Level 2 form state
@@ -190,6 +244,8 @@ export default function FarmerPortal({
     sampleTypes: ['Nông sản (dư lượng MRL)'],
     expectedDate: getOffsetIsoDate(-3),
     batchCode: batches[0]?.code || 'AM-TOM-2026-089',
+    sampleWeight: '2 kg',
+    deliveryMethod: 'Gửi trực tiếp tới phòng Lab',
   });
   const [l2SuccessMsg, setL2SuccessMsg] = useState('');
 
@@ -284,6 +340,26 @@ export default function FarmerPortal({
           imageDataUrl: attachedImg,
           history: messages.slice(-6).map((m) => ({ role: m.role, text: m.text })),
         });
+        if (apiRes?.remaining !== null && apiRes?.remaining !== undefined) {
+          setAiQuota({
+            remaining: apiRes.remaining,
+            dailyLimit: apiRes.dailyLimit || AI_BASIC_DAILY_LIMIT,
+          });
+        }
+        if (apiRes?.limitReached) {
+          await waitMinThinking();
+          setMessages((prev) => [
+            ...prev,
+            {
+              role: 'ai',
+              text: apiRes.error,
+              source: 'Giới hạn gói Nông dân Cơ bản',
+              isRisky: false,
+              mode: 'basic-limit',
+            },
+          ]);
+          return;
+        }
         if (apiRes && apiRes.answer) {
           await waitMinThinking();
           setMessages((prev) => [
@@ -376,7 +452,7 @@ export default function FarmerPortal({
 
   const quickQuestions = [
     'Tuần này cần làm gì?',
-    'Lá cà chua có đốm nâu, xử lý sinh học thế nào?',
+    'Lá lúa có vết đốm nâu, xử lý sinh học thế nào?',
     'Còn bao nhiêu ngày nữa đủ cách ly PHI?',
     'Có phun được Chlorpyrifos không?',
   ];
@@ -400,37 +476,55 @@ export default function FarmerPortal({
     BANNED_OR_RISKY_KEYWORDS
   );
 
+  const stampGpsWatermark = (dataUrl, gpsText) =>
+    new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const barH = Math.max(28, Math.round(img.height * 0.08));
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.fillRect(0, img.height - barH, img.width, barH);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = `600 ${Math.max(12, Math.round(barH * 0.48))}px sans-serif`;
+        const now = new Date();
+        const stamp = `${gpsText} • ${formatViDate(getOffsetIsoDate(0))} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        ctx.fillText(stamp, 12, img.height - Math.round(barH * 0.32));
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    });
+
   const handleLogImagePick = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
       const compressed = await compressImageFile(file);
-      setLogForm((prev) => ({ ...prev, imageDataUrl: compressed }));
+      let coordsText = `GPS: ${farmProfile.region || 'Vùng trồng'}`;
+      if (navigator.geolocation) {
+        try {
+          const pos = await new Promise((res, rej) =>
+            navigator.geolocation.getCurrentPosition(res, rej, { timeout: 2500 })
+          );
+          coordsText = `GPS: ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`;
+        } catch {
+          // Fallback vùng trồng nếu từ chối GPS
+        }
+      }
+      setGpsLabel(coordsText);
+      const watermarked = await stampGpsWatermark(compressed, coordsText);
+      setLogForm((prev) => ({ ...prev, imageDataUrl: watermarked }));
     } catch {
       // Bỏ qua nếu ảnh lỗi
     }
     e.target.value = '';
   };
 
-  const handleSubmitLog = (e) => {
-    e.preventDefault();
-    if (!logForm.material.trim()) return;
-    const now = new Date();
-    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(
-      now.getMinutes()
-    ).padStart(2, '0')}`;
-    onAddLog({
-      date: logForm.date,
-      type: logForm.type,
-      material: logForm.material.trim(),
-      phiDays: logForm.type === 'pesticide' ? Number(logForm.phiDays) || 7 : 0,
-      note: logForm.note.trim(),
-      imageDataUrl: logForm.imageDataUrl,
-      createdAt: `${logForm.date} ${timeStr}`,
-      warning: liveMaterialWarning
-        ? `Phát hiện vật tư rủi ro/cấm: ${liveMaterialWarning}`
-        : null,
-    });
+  const resetLogForm = () => {
     setLogForm({
       date: getOffsetIsoDate(0),
       type: 'fertilizer',
@@ -438,7 +532,88 @@ export default function FarmerPortal({
       phiDays: 7,
       note: '',
       imageDataUrl: null,
+      dosage: '',
+      method: '',
+      waterSource: '',
+      plotCode: farmProfile.pucCode || 'Lô A1',
+      operatorName: currentUser?.fullName || 'Hộ nông dân Thí điểm #01',
+      pestTarget: '',
+      harvestYield: '',
+      harvestLot: '',
+      riceSeedKg: '',
+      awdWaterCm: '',
+      flowerOrBagDate: '',
+      eudrPolygon: '',
+      tappingMode: 'D3',
     });
+    setEditingLogId(null);
+    setLogEditError('');
+    setGpsLabel('');
+  };
+
+  const handleSubmitLog = async (e) => {
+    e.preventDefault();
+    if (!logForm.material.trim()) return;
+    if (logForm.type === 'harvest' && !phiStatus.phiValid) {
+      setLogEditError('Chưa đủ thời gian cách ly PHI — hệ thống đang khóa ghi hoạt động Thu hoạch!');
+      return;
+    }
+    const todayIso = getOffsetIsoDate(0);
+    if (logForm.date > todayIso) {
+      setLogEditError('Không được chọn ngày thực hiện ở tương lai.');
+      return;
+    }
+    const extraParts = [
+      logForm.plotCode ? `[${logForm.plotCode}]` : '',
+      logForm.operatorName ? `Người làm: ${logForm.operatorName}` : '',
+      logForm.pestTarget ? `Dịch hại: ${logForm.pestTarget}` : '',
+      logForm.dosage ? `Liều lượng: ${logForm.dosage}` : '',
+      logForm.method ? `Phương pháp: ${logForm.method}` : '',
+      logForm.waterSource ? `Nguồn nước: ${logForm.waterSource}` : '',
+      logForm.harvestYield ? `Sản lượng: ${logForm.harvestYield}` : '',
+      logForm.harvestLot ? `Mã lô thu: ${logForm.harvestLot}` : '',
+      logForm.riceSeedKg ? `Lượng giống: ${logForm.riceSeedKg} kg/ha` : '',
+      logForm.awdWaterCm ? `Mực nước AWD: ${logForm.awdWaterCm} cm` : '',
+      logForm.flowerOrBagDate ? `Ra hoa/Bao trái: ${logForm.flowerOrBagDate}` : '',
+      logForm.eudrPolygon ? `EUDR GPS: ${logForm.eudrPolygon}` : '',
+      logForm.type === 'harvest' && logForm.tappingMode ? `Cạo mủ: ${logForm.tappingMode}` : '',
+    ].filter(Boolean);
+    const mergedNote = [extraParts.join(' | '), logForm.note.trim()]
+      .filter(Boolean)
+      .join(' — ');
+
+    const payload = {
+      farmId: selectedLogFarmId || farmProfile.id || null,
+      date: logForm.date,
+      type: logForm.type,
+      material: logForm.material.trim(),
+      phiDays: logForm.type === 'pesticide' ? Math.max(0, Number(logForm.phiDays) || 0) : 0,
+      note: mergedNote,
+      imageDataUrl: logForm.imageDataUrl,
+      warning: liveMaterialWarning
+        ? `Phát hiện vật tư rủi ro/cấm: ${liveMaterialWarning}`
+        : null,
+    };
+
+    if (editingLogId && onUpdateLog) {
+      const res = await onUpdateLog(editingLogId, payload);
+      if (res && !res.ok) {
+        setLogEditError(res.error || 'Không thể cập nhật bản ghi.');
+        return;
+      }
+      resetLogForm();
+      return;
+    }
+
+    const now = new Date();
+    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(
+      now.getMinutes()
+    ).padStart(2, '0')}`;
+    onAddLog({
+      ...payload,
+      createdAt: `${logForm.date} ${timeStr}`,
+    });
+    resetLogForm();
   };
 
   const handleSimulateRecentSpray = () => {
@@ -454,10 +629,30 @@ export default function FarmerPortal({
     });
   };
 
+  const isAutoCriterion = (c) => {
+    const lower = String(c.label || '').toLowerCase();
+    return lower.includes('phi') || lower.includes('cách ly') || lower.includes('nhật ký');
+  };
+
   const toggleCriterion = (id) => {
+    const crit = COMPLIANCE_CRITERIA.find((c) => c.id === id);
+    if (crit && isAutoCriterion(crit)) return;
     setCheckedIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
+  };
+
+  const handleEvidencePick = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !activeEvidenceId) return;
+    try {
+      const compressed = await compressImageFile(file);
+      setCriteriaEvidence((prev) => ({ ...prev, [activeEvidenceId]: compressed }));
+    } catch {
+      // Bỏ qua nếu ảnh lỗi
+    }
+    setActiveEvidenceId(null);
+    e.target.value = '';
   };
 
   const handleGenerateQrBatch = async () => {
@@ -518,7 +713,7 @@ export default function FarmerPortal({
 
   const handleSubmitLevel2 = (e) => {
     e.preventDefault();
-    if (l2Form.sampleTypes.length === 0) return;
+    if (l2Form.sampleTypes.length === 0 || !compliance.qrUnlocked) return;
     const partner =
       INSPECTION_PARTNERS.find((p) => p.id === l2Form.partnerId) ||
       INSPECTION_PARTNERS[0];
@@ -530,6 +725,8 @@ export default function FarmerPortal({
       partnerName: partner.name,
       sampleTypes: l2Form.sampleTypes,
       expectedDate: l2Form.expectedDate,
+      sampleWeight: l2Form.sampleWeight,
+      deliveryMethod: l2Form.deliveryMethod,
     });
     setL2SuccessMsg(
       `Đã gửi tờ khai kiểm định Mức 2 tới ${partner.name} (qua hàng đợi điều phối Admin).`
@@ -890,6 +1087,40 @@ export default function FarmerPortal({
                   </span>
                 </div>
 
+                {savedFarmProfiles.length > 0 && (
+                  <div className="rounded-xl border border-emerald-200 bg-[#EFF7F0]/70 p-3 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-bold text-[#132A1C]">
+                        Chọn hồ sơ vườn đã lưu ({savedFarmProfiles.length})
+                      </label>
+                      <span className="text-[11px] font-semibold text-[#1B873F]">
+                        Đồng bộ Chuyên gia & Doanh nghiệp
+                      </span>
+                    </div>
+                    <select
+                      value={farmProfile.id || savedFarmProfiles[0]?.id || ''}
+                      onChange={(e) => {
+                        const found = savedFarmProfiles.find((p) => p.id === e.target.value);
+                        if (found) {
+                          setFarmProfile(found);
+                          setProfileSaveNotice(`Đã chuyển sang hồ sơ: ${found.farmName}`);
+                          setTimeout(() => setProfileSaveNotice(''), 3000);
+                        }
+                      }}
+                      className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-bold text-[#132A1C] focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
+                    >
+                      {savedFarmProfiles.map((p, idx) => {
+                        const cropObj = PILOT_CROPS.find((c) => c.id === p.cropId);
+                        return (
+                          <option key={p.id || idx} value={p.id || ''}>
+                            {p.farmName} — {cropObj?.name || p.cropId} ({p.region})
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-semibold text-[#4A6355] mb-1">
@@ -902,7 +1133,8 @@ export default function FarmerPortal({
                         setFarmProfile((prev) => ({
                           ...prev,
                           cropId: e.target.value,
-                          targetStandard: nextCrop?.standards[0] || prev.targetStandard,
+                          exportStandard: nextCrop?.exportStandards?.[0] || prev.exportStandard,
+                          targetStandard: prev.targetStandard || TARGET_STANDARD_OPTIONS[0],
                         }));
                       }}
                       className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-emerald-900 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
@@ -914,16 +1146,41 @@ export default function FarmerPortal({
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[#4A6355] mb-1">
+                      Tiêu chuẩn thương mại & Xuất khẩu
+                    </label>
+                    <select
+                      value={
+                        selectedCrop.exportStandards?.includes(farmProfile.exportStandard)
+                          ? farmProfile.exportStandard
+                          : selectedCrop.exportStandards?.[0] || ''
+                      }
+                      onChange={(e) =>
+                        setFarmProfile((prev) => ({ ...prev, exportStandard: e.target.value }))
+                      }
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
+                    >
+                      {(selectedCrop.exportStandards || []).map((std) => (
+                        <option key={std} value={std}>{std}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold text-[#4A6355] mb-1">
                       Tiêu chuẩn canh tác mục tiêu
                     </label>
                     <select
-                      value={farmProfile.targetStandard}
+                      value={
+                        TARGET_STANDARD_OPTIONS.includes(farmProfile.targetStandard)
+                          ? farmProfile.targetStandard
+                          : TARGET_STANDARD_OPTIONS[0]
+                      }
                       onChange={(e) =>
                         setFarmProfile((prev) => ({ ...prev, targetStandard: e.target.value }))
                       }
                       className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                     >
-                      {selectedCrop.standards.map((std) => (
+                      {TARGET_STANDARD_OPTIONS.map((std) => (
                         <option key={std} value={std}>{std}</option>
                       ))}
                     </select>
@@ -1019,6 +1276,94 @@ export default function FarmerPortal({
                       className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                     />
                   </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold text-[#4A6355] mb-1">
+                      Mã số vùng trồng (MSVT / PUC) — phục vụ Sơ kiểm &amp; Xuất khẩu
+                    </label>
+                    <input
+                      type="text"
+                      value={farmProfile.pucCode || ''}
+                      onChange={(e) =>
+                        setFarmProfile((prev) => ({
+                          ...prev,
+                          pucCode: e.target.value,
+                        }))
+                      }
+                      placeholder="Vd: VN-HN-0124-001"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold text-[#4A6355] mb-1">
+                      Tên hồ sơ / Lô vườn (hiển thị cho Chuyên gia & Doanh nghiệp)
+                    </label>
+                    <input
+                      type="text"
+                      value={farmProfile.farmName || ''}
+                      onChange={(e) =>
+                        setFarmProfile((prev) => ({
+                          ...prev,
+                          farmName: e.target.value,
+                        }))
+                      }
+                      placeholder="Vd: Vườn Lúa SRP — ĐBSH Lô A1"
+                      className={`w-full rounded-xl border px-3 py-2 text-sm font-semibold text-slate-800 focus:ring-2 focus:outline-none ${
+                        isDuplicateProfileName
+                          ? 'border-amber-400 bg-amber-50/40 focus:border-amber-500 focus:ring-amber-300/30'
+                          : 'border-slate-200 focus:border-[#1B873F] focus:ring-[#1B873F]/20'
+                      }`}
+                    />
+                    {isDuplicateProfileName && (
+                      <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-amber-700">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                        Tên hồ sơ này đã tồn tại. Hãy đổi tên khác (vd: thêm tên lô/vụ) để lưu hồ sơ mới.
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={savingProfile || isDuplicateProfileName || !normalizedFarmName}
+                    onClick={async () => {
+                      if (!onSaveNewFarmProfile || savingProfile || isDuplicateProfileName) return;
+                      setSavingProfile(true);
+                      const startedAt = Date.now();
+                      try {
+                        const res = await onSaveNewFarmProfile(farmProfile, selectedCrop.name);
+                        const elapsed = Date.now() - startedAt;
+                        if (elapsed < 450) {
+                          await new Promise((r) => setTimeout(r, 450 - elapsed));
+                        }
+                        if (res?.ok) {
+                          setProfileSaveNotice(
+                            'Đã lưu thành hồ sơ vườn mới và đồng bộ cho Chuyên gia & Doanh nghiệp.'
+                          );
+                        } else {
+                          setProfileSaveNotice(res?.error || 'Không thể lưu hồ sơ mới.');
+                        }
+                        setTimeout(() => setProfileSaveNotice(''), 4000);
+                      } finally {
+                        setSavingProfile(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#1B873F] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#156B32] disabled:cursor-not-allowed disabled:opacity-55"
+                  >
+                    {savingProfile ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="h-4 w-4" />
+                    )}
+                    {savingProfile ? 'Đang lưu hồ sơ...' : 'Lưu thành hồ sơ vườn mới'}
+                  </button>
+                  {profileSaveNotice && (
+                    <span className="text-xs font-semibold text-[#1B873F]">
+                      {profileSaveNotice}
+                    </span>
+                  )}
                 </div>
 
                 {/* Terrain & Capital technical recommendation */}
@@ -1032,6 +1377,30 @@ export default function FarmerPortal({
                   <p>
                     <strong>Mức vốn ({selectedCapitalObj.value}):</strong> {selectedCapitalObj.advice}
                   </p>
+                </div>
+
+                {/* Crop-specific Export & Technical Standards */}
+                <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 text-xs space-y-2">
+                  <div>
+                    <div className="font-bold text-amber-900 mb-1">
+                      Tiêu chuẩn thương mại & Xuất khẩu (Khung chung · {selectedCrop.name}):
+                    </div>
+                    <ul className="list-disc pl-4 space-y-0.5 text-slate-700">
+                      {(selectedCrop.exportStandards || []).map((item, idx) => (
+                        <li key={idx}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="border-t border-amber-200/80 pt-2">
+                    <div className="font-bold text-[#132A1C] mb-1">
+                      Tiêu chuẩn kỹ thuật & Quy trình riêng (TCVN / QCVN / Quy trình chuyên biệt):
+                    </div>
+                    <ul className="list-disc pl-4 space-y-0.5 text-slate-700">
+                      {(selectedCrop.technicalStandards || []).map((item, idx) => (
+                        <li key={idx}>{item}</li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
 
                 {/* Standard-specific requirements box */}
@@ -1247,6 +1616,31 @@ export default function FarmerPortal({
                 <p className="mt-1.5 text-[11px] text-amber-700">{speechNotice}</p>
               )}
 
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                {currentUser?.plan === 'farmer_pro' ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 font-bold text-emerald-800">
+                    ✓ AI Pro · Không giới hạn · Ưu tiên phản hồi nhanh
+                  </span>
+                ) : (
+                  <span className="text-slate-600">
+                    Gói Cơ bản: còn{' '}
+                    <strong className="text-slate-900 tabular-nums">
+                      {aiQuota.remaining ?? AI_BASIC_DAILY_LIMIT}/{aiQuota.dailyLimit ?? AI_BASIC_DAILY_LIMIT}
+                    </strong>{' '}
+                    lượt hỏi AI hôm nay{' '}
+                    {onOpenPricing && (
+                      <button
+                        type="button"
+                        onClick={onOpenPricing}
+                        className="ml-1 font-bold text-[#1B873F] underline hover:text-[#156B32]"
+                      >
+                        Nâng cấp Pro
+                      </button>
+                    )}
+                  </span>
+                )}
+              </div>
+
               <p className="mt-2.5 text-[11px] text-slate-500">
                 Lưu ý minh bạch: Đây là trợ lý tham khảo dựa trên kho tri thức đã duyệt, không thay thế chuyên gia người thật và không thay thế chứng nhận chính thức.
               </p>
@@ -1258,6 +1652,53 @@ export default function FarmerPortal({
 
       {/* TAB 2: M3 FARMING LOGS */}
       {subTab === 'logs' && (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-soft flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-extrabold uppercase tracking-wide text-[#1B873F]">
+                Hồ sơ vườn trồng đang ghi nhật ký
+              </p>
+              <p className="text-[11px] text-slate-500">
+                Mỗi hồ sơ có sổ nhật ký riêng biệt. Bắt buộc có hồ sơ trước khi ghi nhật ký.
+              </p>
+            </div>
+            {savedFarmProfiles.length > 0 ? (
+              <select
+                value={selectedLogFarmId}
+                onChange={(e) => setSelectedLogFarmId(e.target.value)}
+                className="rounded-xl border border-emerald-200 bg-[#EFF7F0] px-3 py-2 text-xs font-bold text-[#132A1C]"
+              >
+                {savedFarmProfiles.map((p) => {
+                  const cropLabel =
+                    PILOT_CROPS.find((c) => c.id === p.cropId)?.name || p.cropId;
+                  return (
+                    <option key={p.id} value={p.id}>
+                      {p.farmName} — {cropLabel}
+                    </option>
+                  );
+                })}
+              </select>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSubTab('ai')}
+                className="rounded-xl bg-amber-500 px-3 py-2 text-xs font-bold text-white hover:bg-amber-600"
+              >
+                Chưa có hồ sơ — Tạo hồ sơ ở M2 ngay
+              </button>
+            )}
+          </div>
+
+          {savedFarmProfiles.length === 0 ? (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center space-y-2">
+              <p className="text-sm font-bold text-amber-900">
+                Bạn cần tạo ít nhất 1 hồ sơ vườn trồng trước khi ghi nhật ký M3.
+              </p>
+              <p className="text-xs text-amber-800">
+                Hãy vào mục 1 (Hỏi AI &amp; Lộ trình) → M2. Hồ sơ vườn trồng để tạo và lưu hồ sơ.
+              </p>
+            </div>
+          ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className="lg:col-span-5 space-y-4">
             {/* One-tap quick diary logging for farmers in the field */}
@@ -1287,11 +1728,11 @@ export default function FarmerPortal({
                     note: 'Bón thúc bổ sung vi sinh vật có lợi quanh vùng rễ.',
                   },
                   {
-                    label: 'Phun sinh học Bt (PHI 7d)',
+                    label: 'Phun sinh học Bt (PHI 1d)',
                     type: 'pesticide',
                     material: 'Chế phẩm sinh học Bt (Bacillus thuringiensis)',
-                    phiDays: 7,
-                    note: 'Phun phòng sâu ăn lá lúc chiều mát, cách ly 7 ngày.',
+                    phiDays: 1,
+                    note: 'Phun phòng sâu ăn lá lúc chiều mát, cách ly sinh học 0–1 ngày.',
                   },
                   {
                     label: 'Treo bẫy dính vàng',
@@ -1323,18 +1764,33 @@ export default function FarmerPortal({
               onSubmit={handleSubmitLog}
               className="rounded-2xl border border-black/5 bg-white p-5 shadow-soft space-y-3.5"
             >
-              <h2 className="text-base font-bold text-slate-900">
-                M3. Ghi Nhật ký canh tác điện tử
-              </h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-slate-900">
+                  {editingLogId ? 'Chỉnh sửa nhật ký (trong 24h)' : 'M3. Ghi Nhật ký canh tác điện tử'}
+                </h2>
+                {editingLogId && (
+                  <button
+                    type="button"
+                    onClick={resetLogForm}
+                    className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+                  >
+                    Hủy sửa
+                  </button>
+                )}
+              </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Ngày thực hiện
+                  <label className="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1">
+                    <span>Ngày thực hiện</span>
+                    <span className="text-[11px] font-bold text-[#1B873F]">
+                      {formatViDate(logForm.date)}
+                    </span>
                   </label>
                   <input
                     type="date"
                     required
+                    max={getOffsetIsoDate(0)}
                     value={logForm.date}
                     onChange={(e) =>
                       setLogForm((prev) => ({ ...prev, date: e.target.value }))
@@ -1354,9 +1810,44 @@ export default function FarmerPortal({
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold"
                   >
                     {Object.entries(LOG_TYPE_LABELS).map(([k, label]) => (
-                      <option key={k} value={k}>{label}</option>
+                      <option key={k} value={k} disabled={k === 'harvest' && !phiStatus.phiValid}>
+                        {k === 'harvest' && !phiStatus.phiValid ? `${label} (Khóa vì chưa đủ PHI)` : label}
+                      </option>
                     ))}
                   </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Mã lô / Vị trí luống *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={logForm.plotCode}
+                    onChange={(e) =>
+                      setLogForm((prev) => ({ ...prev, plotCode: e.target.value }))
+                    }
+                    placeholder="Vd: Lô A2 - Luống 05"
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Người trực tiếp thực hiện *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={logForm.operatorName}
+                    onChange={(e) =>
+                      setLogForm((prev) => ({ ...prev, operatorName: e.target.value }))
+                    }
+                    placeholder="Họ tên người thao tác"
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                  />
                 </div>
               </div>
 
@@ -1368,34 +1859,276 @@ export default function FarmerPortal({
                   type="text"
                   required
                   value={logForm.material}
-                  onChange={(e) =>
-                    setLogForm((prev) => ({ ...prev, material: e.target.value }))
-                  }
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    const lower = val.toLowerCase();
+                    setLogForm((prev) => ({
+                      ...prev,
+                      material: val,
+                      phiDays:
+                        prev.type === 'pesticide'
+                          ? lower.includes('bt') || lower.includes('bacillus')
+                            ? 1
+                            : lower.includes('abamectin')
+                            ? 7
+                            : prev.phiDays
+                          : prev.phiDays,
+                    }));
+                  }}
                   placeholder="Vd: Chế phẩm Bt, NPK vi sinh, Giống F1..."
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                 />
               </div>
 
               {logForm.type === 'pesticide' && (
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Thời gian cách ly yêu cầu — PHI (ngày)
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={60}
-                    value={logForm.phiDays}
-                    onChange={(e) =>
-                      setLogForm((prev) => ({
-                        ...prev,
-                        phiDays: Number(e.target.value),
-                      }))
-                    }
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        PHI (ngày) — Bt: 0–1d
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={60}
+                        value={logForm.phiDays}
+                        onChange={(e) =>
+                          setLogForm((prev) => ({
+                            ...prev,
+                            phiDays: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Liều pha (ml / bình)
+                      </label>
+                      <input
+                        type="text"
+                        value={logForm.dosage}
+                        onChange={(e) =>
+                          setLogForm((prev) => ({ ...prev, dosage: e.target.value }))
+                        }
+                        placeholder="Vd: 20ml / bình 16L"
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Đối tượng dịch hại mục tiêu (IPM) *
+                    </label>
+                    <input
+                      type="text"
+                      value={logForm.pestTarget}
+                      onChange={(e) =>
+                        setLogForm((prev) => ({ ...prev, pestTarget: e.target.value }))
+                      }
+                      placeholder="Vd: Sâu xanh ăn lá, Rầy nâu, Bệnh thán thư"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    />
+                  </div>
                 </div>
               )}
+
+              {logForm.type === 'fertilizer' && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Liều lượng (kg/ha)
+                    </label>
+                    <input
+                      type="text"
+                      value={logForm.dosage}
+                      onChange={(e) =>
+                        setLogForm((prev) => ({ ...prev, dosage: e.target.value }))
+                      }
+                      placeholder="Vd: 50 kg/ha"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Phương pháp bón
+                    </label>
+                    <input
+                      type="text"
+                      value={logForm.method}
+                      onChange={(e) =>
+                        setLogForm((prev) => ({ ...prev, method: e.target.value }))
+                      }
+                      placeholder="Bón gốc / Tưới nhỏ giọt"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {(logForm.type === 'water' || logForm.type === 'irrigation') && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Nguồn nước tưới (QCVN 08:2023)
+                    </label>
+                    <input
+                      type="text"
+                      value={logForm.waterSource}
+                      onChange={(e) =>
+                        setLogForm((prev) => ({ ...prev, waterSource: e.target.value }))
+                      }
+                      placeholder="Giếng khoan QCVN 08:2023/BTNMT"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Thời lượng / Lưu lượng
+                    </label>
+                    <input
+                      type="text"
+                      value={logForm.dosage}
+                      onChange={(e) =>
+                        setLogForm((prev) => ({ ...prev, dosage: e.target.value }))
+                      }
+                      placeholder="Vd: 45 phút nhỏ giọt"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {logForm.type === 'harvest' && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Sản lượng thu hoạch (kg/tấn)
+                    </label>
+                    <input
+                      type="text"
+                      value={logForm.harvestYield}
+                      onChange={(e) =>
+                        setLogForm((prev) => ({ ...prev, harvestYield: e.target.value }))
+                      }
+                      placeholder="Vd: 1.2 tấn"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Mã lô thu hoạch (Lot ID)
+                    </label>
+                    <input
+                      type="text"
+                      value={logForm.harvestLot}
+                      onChange={(e) =>
+                        setLogForm((prev) => ({ ...prev, harvestLot: e.target.value }))
+                      }
+                      placeholder="Vd: LOT-2026-01"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {(() => {
+                const activeLogProf =
+                  savedFarmProfiles.find((p) => p.id === selectedLogFarmId) || farmProfile;
+                const activeCropId = activeLogProf.cropId || farmProfile.cropId;
+                return (
+                  <>
+                    {activeCropId === 'rice' && logForm.type === 'seed' && (
+                      <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-1.5">
+                        <label className="block text-xs font-semibold text-slate-700">
+                          Lượng giống gieo sạ (kg/ha) — Đề án 1 triệu ha SRP ≤ 70 kg/ha
+                        </label>
+                        <input
+                          type="number"
+                          value={logForm.riceSeedKg}
+                          onChange={(e) =>
+                            setLogForm((p) => ({ ...p, riceSeedKg: e.target.value }))
+                          }
+                          placeholder="Vd: 65"
+                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs"
+                        />
+                        {Number(logForm.riceSeedKg) > 70 && (
+                          <p className="text-[11px] font-bold text-amber-800">
+                            ⚠ Cảnh báo: Lượng giống vượt 70 kg/ha so với chuẩn lúa phát thải thấp SRP!
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {activeCropId === 'rice' &&
+                      (logForm.type === 'water' || logForm.type === 'irrigation') && (
+                        <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Mực nước ruộng AWD (cm — Tưới ngập khô xen kẽ)
+                          </label>
+                          <input
+                            type="text"
+                            value={logForm.awdWaterCm}
+                            onChange={(e) =>
+                              setLogForm((p) => ({ ...p, awdWaterCm: e.target.value }))
+                            }
+                            placeholder="Vd: -10 cm (đang rút nước giữa vụ)"
+                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs"
+                          />
+                        </div>
+                      )}
+                    {(activeCropId === 'durian' || activeCropId === 'dragonfruit') && (
+                      <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3">
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Ngày xử lý ra hoa / bao trái (PUC: {activeLogProf.pucCode || 'Chưa khai báo'})
+                        </label>
+                        <input
+                          type="text"
+                          value={logForm.flowerOrBagDate}
+                          onChange={(e) =>
+                            setLogForm((p) => ({ ...p, flowerOrBagDate: e.target.value }))
+                          }
+                          placeholder="Vd: Xiết nước / bao trái ngày 25/11/2026"
+                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs"
+                        />
+                      </div>
+                    )}
+                    {(activeCropId === 'coffee' || activeCropId === 'rubber') && (
+                      <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-3 space-y-2">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Tọa độ Polygon GPS chống phá rừng (EUDR)
+                          </label>
+                          <input
+                            type="text"
+                            value={logForm.eudrPolygon}
+                            onChange={(e) =>
+                              setLogForm((p) => ({ ...p, eudrPolygon: e.target.value }))
+                            }
+                            placeholder="Vd: 12.6675, 108.0378 (Lô không lấn rừng)"
+                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs"
+                          />
+                        </div>
+                        {activeCropId === 'rubber' && logForm.type === 'harvest' && (
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">
+                              Chế độ cạo mủ (D3/D4) &amp; Nồng độ Ethephon (%)
+                            </label>
+                            <input
+                              type="text"
+                              value={logForm.tappingMode}
+                              onChange={(e) =>
+                                setLogForm((p) => ({ ...p, tappingMode: e.target.value }))
+                              }
+                              placeholder="Vd: D3 · Ethephon 2.5%"
+                              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -1437,38 +2170,63 @@ export default function FarmerPortal({
                   <ImagePlus className="h-4 w-4" /> Đính kèm ảnh hiện trường
                 </button>
                 {logForm.imageDataUrl && (
-                  <span className="text-xs font-semibold text-emerald-700">
-                    ✓ Đã gắn ảnh
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                    <MapPin className="h-3.5 w-3.5" />
+                    ✓ Đã gắn ảnh {gpsLabel ? `(${gpsLabel})` : '(GPS Watermark)'}
                   </span>
                 )}
               </div>
+
+              {logEditError && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                  {logEditError}
+                </div>
+              )}
 
               <button
                 type="submit"
                 className="w-full rounded-lg bg-[#1B873F] py-2.5 text-sm font-semibold text-white hover:bg-[#156B32]"
               >
-                Lưu dòng nhật ký (tự động cập nhật PHI)
+                {editingLogId ? 'Cập nhật dòng nhật ký (24h)' : 'Lưu dòng nhật ký (tự động cập nhật PHI)'}
               </button>
             </form>
           </div>
 
           {/* Log List + PHI auto status + Export */}
+          {(() => {
+            const profileLogs = logs.filter(
+              (item) =>
+                item.farmId === selectedLogFarmId ||
+                (!item.farmId && selectedLogFarmId === savedFarmProfiles[0]?.id)
+            );
+            const filteredLogs = profileLogs.filter((item) => {
+              if (logTypeFilter !== 'all' && item.type !== logTypeFilter) return false;
+              if (logDateFrom && item.date < logDateFrom) return false;
+              if (logDateTo && item.date > logDateTo) return false;
+              if (logSearch.trim()) {
+                const q = logSearch.trim().toLowerCase();
+                const hay = `${item.material} ${item.note || ''}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+              }
+              return true;
+            });
+            return (
           <div className="lg:col-span-7 space-y-4">
             <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-soft space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-base font-bold text-slate-900">
-                    Sổ nhật ký vùng trồng ({logs.length} bản ghi)
+                    Sổ nhật ký vùng trồng ({filteredLogs.length}/{profileLogs.length} bản ghi)
                   </h2>
                   <p className="text-xs text-slate-500">{farmProfile.farmName}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => exportLogsToCsv(logs, farmProfile)}
+                    onClick={() => exportLogsToCsv(filteredLogs, farmProfile)}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
                   >
-                    <Download className="h-3.5 w-3.5" /> Xuất CSV
+                    <Download className="h-3.5 w-3.5" /> Xuất CSV ({filteredLogs.length})
                   </button>
                   <button
                     type="button"
@@ -1477,6 +2235,46 @@ export default function FarmerPortal({
                   >
                     <Printer className="h-3.5 w-3.5" /> In / PDF
                   </button>
+                </div>
+              </div>
+
+              {/* Filter bar */}
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 rounded-xl bg-slate-50 p-2.5 border border-slate-200/70">
+                <div className="relative sm:col-span-2">
+                  <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                  <input
+                    type="text"
+                    value={logSearch}
+                    onChange={(e) => setLogSearch(e.target.value)}
+                    placeholder="Tìm vật tư, ghi chú..."
+                    className="w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 py-1.5 text-xs focus:border-[#1B873F] focus:outline-none"
+                  />
+                </div>
+                <select
+                  value={logTypeFilter}
+                  onChange={(e) => setLogTypeFilter(e.target.value)}
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                >
+                  <option value="all">Tất cả hoạt động</option>
+                  {Object.entries(LOG_TYPE_LABELS).map(([k, label]) => (
+                    <option key={k} value={k}>{label}</option>
+                  ))}
+                </select>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="date"
+                    value={logDateFrom}
+                    onChange={(e) => setLogDateFrom(e.target.value)}
+                    title="Từ ngày"
+                    className="w-1/2 rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 text-[11px]"
+                  />
+                  <input
+                    type="date"
+                    value={logDateTo}
+                    onChange={(e) => setLogDateTo(e.target.value)}
+                    title="Đến ngày"
+                    className="w-1/2 rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 text-[11px]"
+                  />
                 </div>
               </div>
 
@@ -1492,8 +2290,8 @@ export default function FarmerPortal({
                   <strong>Trạng thái PHI tự động:</strong>{' '}
                   {phiStatus.hasSpray
                     ? phiStatus.phiValid
-                      ? `Đạt cách ly (${phiStatus.daysSinceLastSpray}/${phiStatus.requiredPhi} ngày từ lần phun ${formatViDate(phiStatus.lastSprayLog.date)}).`
-                      : `Chưa đủ cách ly (${phiStatus.daysSinceLastSpray}/${phiStatus.requiredPhi} ngày) — Hệ thống đang khóa QR!`
+                      ? `Đạt cách ly (đã cách ly ${phiStatus.daysSinceLastSpray} ngày / yêu cầu ${phiStatus.requiredPhi} ngày từ lần phun ${formatViDate(phiStatus.lastSprayLog.date)}).`
+                      : `Chưa đủ cách ly (mới cách ly ${phiStatus.daysSinceLastSpray} ngày / yêu cầu ${phiStatus.requiredPhi} ngày) — Khóa Thu hoạch & QR!`
                     : 'Chưa phát sinh lần phun thuốc BVTV nào.'}
                 </div>
                 <button
@@ -1506,13 +2304,20 @@ export default function FarmerPortal({
               </div>
 
               <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
-                {logs.map((item) => (
+                {filteredLogs.map((item) => {
+                  const createdMs = new Date(
+                    String(item.createdAt || item.date).replace(' ', 'T')
+                  ).getTime();
+                  const canEdit24h =
+                    Number.isFinite(createdMs) &&
+                    Date.now() - createdMs <= 24 * 60 * 60 * 1000;
+                  return (
                   <div
                     key={item.id}
                     className="rounded-xl border border-slate-200 p-3.5 text-xs space-y-1.5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-bold text-emerald-800">
                           {LOG_TYPE_LABELS[item.type] || item.type}
                         </span>
@@ -1524,16 +2329,73 @@ export default function FarmerPortal({
                             PHI {item.phiDays} ngày
                           </span>
                         )}
+                        {item.editHistory?.length > 0 && (
+                          <span
+                            className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600"
+                            title={`Đã sửa ${item.editHistory.length} lần`}
+                          >
+                            Đã chỉnh sửa ({item.editHistory.length})
+                          </span>
+                        )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteLog(item.id)}
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                        title="Xóa dòng nhật ký"
-                        aria-label="Xóa dòng nhật ký"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingLogId(null);
+                            setLogForm({
+                              date: getOffsetIsoDate(0),
+                              type: item.type,
+                              material: item.material,
+                              phiDays: item.phiDays || 0,
+                              note: item.note || '',
+                              imageDataUrl: null,
+                              dosage: '',
+                              method: '',
+                              waterSource: '',
+                            });
+                          }}
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-emerald-50 hover:text-[#1B873F]"
+                          title="Sao chép vào biểu mẫu"
+                          aria-label="Sao chép nhật ký"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </button>
+                        {canEdit24h && onUpdateLog && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingLogId(item.id);
+                              setLogEditError('');
+                              setLogForm({
+                                date: item.date,
+                                type: item.type,
+                                material: item.material,
+                                phiDays: item.phiDays || 0,
+                                note: item.note || '',
+                                imageDataUrl: item.imageDataUrl || null,
+                                dosage: '',
+                                method: '',
+                                waterSource: '',
+                              });
+                            }}
+                            className="rounded-lg p-1.5 text-slate-400 hover:bg-sky-50 hover:text-sky-700"
+                            title="Sửa (trong 24h)"
+                            aria-label="Sửa nhật ký"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onDeleteLog(item.id)}
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                          title="Xóa dòng nhật ký"
+                          aria-label="Xóa dòng nhật ký"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
                     <div className="text-sm font-semibold text-slate-900">
                       {item.material}
@@ -1555,10 +2417,15 @@ export default function FarmerPortal({
                       Ghi nhận lúc: {item.createdAt}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
+            );
+          })()}
+        </div>
+          )}
         </div>
       )}
 
@@ -1647,31 +2514,92 @@ export default function FarmerPortal({
                 </span>
               </div>
 
-              <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+              <input
+                ref={evidenceFileRef}
+                type="file"
+                accept="image/*"
+                onChange={handleEvidencePick}
+                className="hidden"
+              />
+              <div className="space-y-2.5 max-h-[540px] overflow-y-auto pr-1">
                 {COMPLIANCE_CRITERIA.map((c) => {
-                  const checked = checkedIds.includes(c.id);
+                  const autoLocked = isAutoCriterion(c);
+                  const autoChecked =
+                    autoLocked &&
+                    (String(c.label || '').toLowerCase().includes('nhật ký')
+                      ? logs.length > 0
+                      : phiStatus.phiValid);
+                  const checked = autoLocked ? autoChecked : checkedIds.includes(c.id);
+                  const evidenceImg = criteriaEvidence[c.id];
                   return (
-                    <label
+                    <div
                       key={c.id}
-                      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${
+                      className={`rounded-xl border p-3 text-sm space-y-2 ${
                         checked
                           ? 'border-emerald-200 bg-emerald-50/40'
                           : 'border-rose-200 bg-rose-50/40'
                       }`}
                     >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleCriterion(c.id)}
-                        className="mt-1 h-4 w-4 accent-emerald-600"
-                      />
-                      <div>
-                        <span className="font-medium text-slate-800">{c.label}</span>
-                        <span className="ml-1.5 text-xs font-bold text-slate-500">
-                          ({c.weight}% {c.mandatory ? '· Điểm liệt' : ''})
-                        </span>
+                      <label className={`flex items-start gap-3 ${autoLocked ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={autoLocked}
+                          onChange={() => toggleCriterion(c.id)}
+                          className="mt-1 h-4 w-4 accent-emerald-600 disabled:opacity-70"
+                        />
+                        <div className="flex-1">
+                          <span className="font-medium text-slate-800">{c.label}</span>
+                          <span className="ml-1.5 text-xs font-bold text-slate-500">
+                            ({c.weight}% {c.mandatory ? '· Điểm liệt' : ''})
+                          </span>
+                          {autoLocked && (
+                            <span className="ml-2 inline-block rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold text-sky-800">
+                              Tự động từ M3
+                            </span>
+                          )}
+                        </div>
+                      </label>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pl-7">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveEvidenceId(c.id);
+                            evidenceFileRef.current?.click();
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#1B873F] hover:text-[#1B873F]"
+                        >
+                          <ImagePlus className="h-3.5 w-3.5" />
+                          {evidenceImg ? 'Đổi ảnh minh chứng' : 'Thêm ảnh minh chứng'}
+                        </button>
+                        {evidenceImg ? (
+                          <div className="flex items-center gap-2">
+                            <img
+                              src={evidenceImg}
+                              alt={`Minh chứng ${c.id}`}
+                              className="h-9 w-14 rounded border border-emerald-200 object-cover"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCriteriaEvidence((prev) => {
+                                  const next = { ...prev };
+                                  delete next[c.id];
+                                  return next;
+                                })
+                              }
+                              className="text-[11px] font-semibold text-rose-600 hover:underline"
+                            >
+                              Xóa ảnh
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">
+                            Chưa có ảnh minh chứng
+                          </span>
+                        )}
                       </div>
-                    </label>
+                    </div>
                   );
                 })}
               </div>
@@ -1731,6 +2659,34 @@ export default function FarmerPortal({
                     Mã lô: <strong>{activeQrBatch.code}</strong> · Mã ẩn 6 số:{' '}
                     <strong className="font-mono">{activeQrBatch.secretPin}</strong>
                   </div>
+                  {(() => {
+                    const qrDiscount = getPlanById(currentUser?.plan)?.qrDiscount || 0;
+                    const finalQrPrice = applyDiscount(QR_STAMP_BASE_PRICE, qrDiscount);
+                    return (
+                      <div className="rounded-xl border border-emerald-200 bg-white/80 px-3 py-2 text-[11px] text-slate-700">
+                        Giá tem QR:{' '}
+                        {qrDiscount > 0 ? (
+                          <>
+                            <s className="text-slate-400">{formatVnd(QR_STAMP_BASE_PRICE)}</s>{' '}
+                            <strong className="text-[#1B873F]">{formatVnd(finalQrPrice)}</strong> / 10.000 tem (Giảm {qrDiscount}%)
+                          </>
+                        ) : (
+                          <>
+                            <strong>{formatVnd(QR_STAMP_BASE_PRICE)}</strong> / 10.000 tem
+                            {onOpenPricing && (
+                              <button
+                                type="button"
+                                onClick={onOpenPricing}
+                                className="ml-1.5 font-bold text-[#1B873F] underline"
+                              >
+                                Nâng cấp Pro giảm 20%
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    );
+                  })()}
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <button
                       type="button"
@@ -1837,7 +2793,9 @@ export default function FarmerPortal({
                       className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5"
                     >
                       {batches.map((b) => (
-                        <option key={b.code} value={b.code}>{b.code}</option>
+                        <option key={b.code} value={b.code}>
+                          {b.code} — {b.productName}
+                        </option>
                       ))}
                     </select>
                   </div>
@@ -1853,9 +2811,77 @@ export default function FarmerPortal({
                     />
                   </div>
                 </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-slate-600 mb-1">Khối lượng / SL mẫu</label>
+                    <input
+                      type="text"
+                      value={l2Form.sampleWeight}
+                      onChange={(e) =>
+                        setL2Form((prev) => ({ ...prev, sampleWeight: e.target.value }))
+                      }
+                      placeholder="Vd: 1–2 kg"
+                      className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-600 mb-1">Hình thức gửi mẫu</label>
+                    <select
+                      value={l2Form.deliveryMethod}
+                      onChange={(e) =>
+                        setL2Form((prev) => ({ ...prev, deliveryMethod: e.target.value }))
+                      }
+                      className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5"
+                    >
+                      <option value="Gửi trực tiếp tới phòng Lab">Gửi trực tiếp tới phòng Lab</option>
+                      <option value="Nhân viên Lab thu mẫu tại vườn">Nhân viên Lab thu mẫu tại vườn</option>
+                    </select>
+                  </div>
+                </div>
+                {(() => {
+                  const activePlan = getPlanById(currentUser?.plan);
+                  const labDiscount = activePlan?.labDiscount || 0;
+                  const baseFee = LEVEL2_BASE_FEE * Math.max(1, l2Form.sampleTypes.length);
+                  const finalFee = applyDiscount(baseFee, labDiscount);
+                  return (
+                    <div className="rounded-xl border border-emerald-200 bg-[#EFF7F0]/80 px-3 py-2 text-[11px] text-[#132A1C] flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        Phí kiểm nghiệm dự kiến ({Math.max(1, l2Form.sampleTypes.length)} loại mẫu):{' '}
+                        {labDiscount > 0 ? (
+                          <>
+                            <s className="text-slate-400">{formatVnd(baseFee)}</s>{' '}
+                            <strong className="text-[#1B873F]">{formatVnd(finalFee)}</strong>{' '}
+                            <span className="font-semibold text-emerald-800">
+                              (Giảm {labDiscount}% · {activePlan?.name})
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <strong>{formatVnd(baseFee)}</strong>
+                            {onOpenPricing && (
+                              <button
+                                type="button"
+                                onClick={onOpenPricing}
+                                className="ml-1.5 font-bold text-[#1B873F] underline"
+                              >
+                                Nâng cấp Nông dân Pro để giảm 15%
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+                {!compliance.qrUnlocked && (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] font-semibold text-amber-900">
+                    Cần hoàn tất Sơ kiểm Mức 1 (≥ 80%, đủ 5 tiêu chí điểm liệt &amp; đủ PHI) trước khi gửi tờ khai kiểm định Mức 2.
+                  </div>
+                )}
                 <button
                   type="submit"
-                  className="w-full rounded-xl bg-slate-900 py-2.5 text-xs font-bold text-white hover:bg-slate-800"
+                  disabled={!compliance.qrUnlocked}
+                  className="w-full rounded-xl bg-slate-900 py-2.5 text-xs font-bold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Gửi tờ khai đăng ký kiểm định Mức 2
                 </button>
@@ -1880,7 +2906,16 @@ export default function FarmerPortal({
                         <div className="font-bold text-slate-900">
                           {req.id} · {req.batchCode}
                         </div>
-                        <div className="text-slate-500">{req.partnerName}</div>
+                        <div className="text-slate-500">
+                          {req.partnerName} · Ngày thu mẫu: {formatViDate(req.expectedDate)}
+                          {req.sampleWeight ? ` · ${req.sampleWeight}` : ''}
+                          {req.deliveryMethod ? ` (${req.deliveryMethod})` : ''}
+                        </div>
+                        {req.sampleTypes?.length > 0 && (
+                          <div className="text-[11px] text-slate-600">
+                            Mẫu: {req.sampleTypes.join(', ')}
+                          </div>
+                        )}
                       </div>
                       <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-0.5 font-bold text-emerald-800">
                         {req.status}
@@ -1909,7 +2944,7 @@ export default function FarmerPortal({
               </h2>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Lĩnh vực chuyên môn (5 nhóm)
+                  Lĩnh vực chuyên môn ({EXPERT_CATEGORIES.length} nhóm)
                 </label>
                 <select
                   value={apptForm.category}
@@ -1960,6 +2995,23 @@ export default function FarmerPortal({
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Nội dung cần chuyên gia hỗ trợ
                 </label>
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {[
+                    'Hướng dẫn đăng ký Mã số vùng trồng (PUC) xuất khẩu',
+                    'Kiểm tra điều kiện MRL & hồ sơ Mức 2 trước khi ký B2B',
+                    'Tư vấn xử lý sâu bệnh bằng chế phẩm sinh học gần thu hoạch',
+                    'Đánh giá tiêu chí còn thiếu trong Sơ kiểm VietGAP 2026',
+                  ].map((chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => setApptForm((p) => ({ ...p, note: chip }))}
+                      className="rounded-full border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-[11px] font-medium text-emerald-900 hover:bg-emerald-100 transition"
+                    >
+                      + {chip}
+                    </button>
+                  ))}
+                </div>
                 <textarea
                   rows={2}
                   value={apptForm.note}

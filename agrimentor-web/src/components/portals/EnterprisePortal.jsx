@@ -27,6 +27,7 @@ const STATUS_BADGE = {
 
 export default function EnterprisePortal({
   currentUser,
+  onOpenPricing,
   demands = [],
   onAddDemand,
   onUpdateDemand,
@@ -56,6 +57,8 @@ export default function EnterprisePortal({
 
   // Shared inline offer composer (used from recommendations or farms tab)
   const [offerDraftTarget, setOfferDraftTarget] = useState(null);
+  const [commitLevel2Payment, setCommitLevel2Payment] = useState(true);
+  const [inspectFarmModal, setInspectFarmModal] = useState(null);
   const [offerDraft, setOfferDraft] = useState({
     proposedPrice: '',
     proposedVolume: '',
@@ -229,6 +232,30 @@ export default function EnterprisePortal({
         </div>
       </div>
 
+      {/* Plan Status Banner */}
+      <div className="rounded-2xl border border-emerald-200 bg-[#EFF7F0] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        {currentUser?.plan === 'enterprise' ? (
+          <span className="font-bold text-emerald-900">
+            ✓ Đang sử dụng gói Doanh nghiệp &amp; HTX · Giảm 25% kiểm nghiệm Mức 2 &amp; tem QR (172.500đ/10.000 tem)
+          </span>
+        ) : (
+          <>
+            <span className="text-slate-700">
+              Chưa kích hoạt gói Doanh nghiệp &amp; HTX (giảm 25% kiểm nghiệm &amp; tem QR).
+            </span>
+            {onOpenPricing && (
+              <button
+                type="button"
+                onClick={onOpenPricing}
+                className="font-bold text-[#1B873F] underline"
+              >
+                Xem bảng giá &amp; kích hoạt Demo
+              </button>
+            )}
+          </>
+        )}
+      </div>
+
       {/* Sub-navigation Tabs */}
       <div
         role="tablist"
@@ -355,16 +382,71 @@ export default function EnterprisePortal({
             placeholder="Điều kiện giao nhận, thanh toán hoặc yêu cầu kỹ thuật..."
             className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
           />
+          <label className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-950 cursor-pointer">
+            <input
+              type="checkbox"
+              required
+              checked={commitLevel2Payment}
+              onChange={(e) => setCommitLevel2Payment(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-[#1B873F]"
+            />
+            <span>
+              <strong>Cam kết thanh toán đủ khi đạt test Mức 2</strong> — Doanh nghiệp xác nhận thu mua theo giá sơ bộ đã chốt khi lô hàng đạt kiểm định MRL/QCVN.
+            </span>
+          </label>
           <div className="flex justify-end">
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+              disabled={!commitLevel2Payment}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
               <span>Xác nhận gửi đề nghị tới Nông dân</span>
             </button>
           </div>
         </form>
+      )}
+
+      {inspectFarmModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Chi tiết Hồ sơ Sơ kiểm — {inspectFarmModal.farmName}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {inspectFarmModal.cropName} · Điểm Sơ kiểm Mức 1: <strong className="text-emerald-700">{inspectFarmModal.complianceScore}%</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInspectFarmModal(null)}
+                className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              >
+                Đóng
+              </button>
+            </div>
+            <div className="space-y-2 text-xs">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+                <p className="font-bold text-emerald-900 mb-1">Tiêu chí đã đạt ({inspectFarmModal.complianceScore}%):</p>
+                <ul className="list-disc pl-4 space-y-0.5 text-emerald-800">
+                  <li>Đất &amp; nước tưới đạt QCVN 03/08:2023/BTNMT</li>
+                  <li>Thuốc BVTV trong danh mục &amp; đủ thời gian cách ly PHI</li>
+                  <li>Nhật ký canh tác điện tử M3 đầy đủ, có ảnh hiện trường</li>
+                </ul>
+              </div>
+              {inspectFarmModal.complianceScore < 100 && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+                  <p className="font-bold text-amber-900 mb-1">Phần còn thiếu ({100 - inspectFarmModal.complianceScore}%):</p>
+                  <p className="text-amber-800">
+                    Cần bổ sung biên bản xử lý bao bì thuốc BVTV sau thu hoạch và phiếu kiểm nghiệm Mức 2 ({inspectFarmModal.level2Status || 'Chờ lấy mẫu'}).
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       )}
 
       {/* TAB 1: Expert Recommendations Bridge */}
@@ -441,8 +523,16 @@ export default function EnterprisePortal({
                           <span className="rounded bg-slate-100 px-2 py-0.5">
                             Sơ kiểm {rec.complianceScore}%
                           </span>
-                          <span className="rounded bg-slate-100 px-2 py-0.5">
-                            Mức 2: {rec.level2Status}
+                          <span
+                            className={`rounded px-2 py-0.5 ${
+                              rec.level2Status?.includes('Đạt')
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-amber-100 text-amber-900'
+                            }`}
+                          >
+                            {rec.complianceScore >= 80 && !rec.level2Status?.includes('Đạt')
+                              ? `Sẵn sàng thu mua (Đạt Mức 1) — ${rec.level2Status}`
+                              : `Mức 2: ${rec.level2Status}`}
                           </span>
                           {rec.suggestedVolume && (
                             <span className="rounded bg-slate-100 px-2 py-0.5">
@@ -470,6 +560,13 @@ export default function EnterprisePortal({
                       )}
                       {!alreadySent && !isIgnored && (
                         <>
+                          <button
+                            type="button"
+                            onClick={() => setInspectFarmModal(rec)}
+                            className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                          >
+                            Xem Sơ kiểm
+                          </button>
                           <button
                             type="button"
                             onClick={() =>

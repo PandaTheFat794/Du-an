@@ -451,7 +451,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead, currentUse
                 <button
                   type="button"
                   onClick={() => setShowDecreeModal(true)}
-                  className="ml-2 underline font-semibold text-[#1B873F] hover:text-[#156B32]"
+                  className="ml-2 underline font-semibold text-emerald-200 hover:text-white"
                 >
                   Xem tóm tắt yêu cầu
                 </button>
@@ -930,6 +930,8 @@ export default function LandingSections({ onOpenPortal, onSubmitLead, currentUse
       )}
       {showDecreeModal && (
         <div
+          role="dialog"
+          aria-modal="true"
           className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4"
           onClick={() => setShowDecreeModal(false)}
         >

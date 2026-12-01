@@ -119,7 +119,7 @@ export default function Navbar({
         </button>
 
         {/* Desktop Nav */}
-        <nav className="hidden items-center gap-6 md:flex">
+        <nav className="hidden items-center gap-5 lg:flex">
           <button
             onClick={() => goTo('landing')}
             className={navItemClass(activeView === 'landing' && !activeSection)}
@@ -160,7 +160,7 @@ export default function Navbar({
         </nav>
 
         {/* Actions */}
-        <div className="hidden items-center gap-2.5 md:flex">
+        <div className="hidden items-center gap-2.5 lg:flex">
           {currentUser && (
             <button
               type="button"
@@ -233,7 +233,7 @@ export default function Navbar({
         </div>
 
         {/* Mobile menu & notification buttons */}
-        <div className="flex items-center gap-1.5 md:hidden">
+        <div className="flex items-center gap-1.5 lg:hidden">
           {currentUser && (
             <button
               type="button"
@@ -261,7 +261,7 @@ export default function Navbar({
 
       {/* Mobile Menu */}
       {mobileOpen && (
-        <div className="border-t border-slate-100 bg-white px-4 py-4 md:hidden">
+        <div className="border-t border-slate-100 bg-white px-4 py-4 lg:hidden">
           <div className="flex flex-col gap-2">
             {currentUser && (
               <div className="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-900">

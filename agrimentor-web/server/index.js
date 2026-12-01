@@ -1160,8 +1160,10 @@ export function createApiServer({
       if (req.method === 'POST' && pathname === '/api/ai/chat') {
         const user = getOptionalAuthUser(req);
         const body = await readJsonBody(req);
-        const isBasicFarmer = Boolean(user) && user.role === 'farmer' && user.plan !== 'farmer_pro';
-        const fullAccess = Boolean(user) && !isBasicFarmer;
+        const basicOnly = Boolean(body.basicOnly);
+        const isBasicFarmer =
+          !basicOnly && Boolean(user) && user.role === 'farmer' && user.plan !== 'farmer_pro';
+        const fullAccess = !basicOnly && Boolean(user) && !isBasicFarmer;
         const today = getTodayIso();
 
         if (isBasicFarmer) {

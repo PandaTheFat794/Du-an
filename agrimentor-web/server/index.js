@@ -753,6 +753,77 @@ export function createApiServer({ dbPath = DEFAULT_DB_PATH } = {}) {
         return;
       }
 
+      if (req.method === 'PUT' && pathname.startsWith('/api/logs/')) {
+        const user = requireAuth(req, res, ['farmer']);
+        if (!user) return;
+        const id = decodeURIComponent(pathname.slice('/api/logs/'.length));
+        const existing =
+          user.id === 'ACC-FARM-01'
+            ? db.prepare('SELECT * FROM farming_logs WHERE id = ? AND (user_id = ? OR user_id IS NULL)').get(id, user.id)
+            : db.prepare('SELECT * FROM farming_logs WHERE id = ? AND user_id = ?').get(id, user.id);
+        if (!existing) {
+          sendJson(res, 404, { error: 'Không tìm thấy dòng nhật ký.' });
+          return;
+        }
+        const createdTime = new Date(String(existing.created_at || existing.date).replace(' ', 'T')).getTime();
+        if (Number.isFinite(createdTime) && Date.now() - createdTime > 24 * 60 * 60 * 1000) {
+          sendJson(res, 403, { error: 'Chỉ được chỉnh sửa nhật ký trong vòng 24 giờ kể từ lúc tạo.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        if (!body.material || !body.date || !body.type) {
+          sendJson(res, 400, { error: 'Thiếu thông tin nhật ký bắt buộc.' });
+          return;
+        }
+        const history = (() => {
+          try {
+            return existing.edit_history_json ? JSON.parse(existing.edit_history_json) : [];
+          } catch {
+            return [];
+          }
+        })();
+        const nowIso = new Date().toISOString();
+        history.push({
+          editedAt: nowIso,
+          prevDate: existing.date,
+          prevType: existing.type,
+          prevMaterial: existing.material,
+          prevPhiDays: Number(existing.phi_days) || 0,
+          prevNote: existing.note || '',
+        });
+        db.prepare(`
+          UPDATE farming_logs
+          SET date = ?, type = ?, material = ?, phi_days = ?, note = ?, warning = ?, updated_at = ?, edit_history_json = ?
+          WHERE id = ?
+        `).run(
+          body.date,
+          body.type,
+          String(body.material).trim(),
+          Number(body.phiDays) || 0,
+          String(body.note || '').trim(),
+          body.warning || null,
+          nowIso,
+          JSON.stringify(history),
+          id
+        );
+        sendJson(res, 200, {
+          log: {
+            id,
+            date: body.date,
+            type: body.type,
+            material: String(body.material).trim(),
+            phiDays: Number(body.phiDays) || 0,
+            note: String(body.note || '').trim(),
+            imageDataUrl: existing.image_data_url || null,
+            warning: body.warning || null,
+            createdAt: existing.created_at,
+            updatedAt: nowIso,
+            editHistory: history,
+          },
+        });
+        return;
+      }
+
       if (req.method === 'DELETE' && pathname.startsWith('/api/logs/')) {
         const user = requireAuth(req, res, ['farmer']);
         if (!user) return;

@@ -378,7 +378,7 @@ export function seedDatabase(db, forceReset = false) {
   insertBatch.run(
     'AM-TOM-2026-089',
     '839201',
-    'Cà chua Beef VietGAP — Lô 089',
+    'Lúa chất lượng cao VietGAP — Lô 089',
     'HTX Thí điểm Địa bàn 1 (Dự án AgriMentor Nhóm 2)',
     'Địa bàn thí điểm 1',
     'VietGAP (TCVN 11892-1:2017)',
@@ -441,7 +441,7 @@ export function seedDatabase(db, forceReset = false) {
     INSERT INTO farm_listings (id, batch_code, farm_name, region, crop_id, crop_name, area_ha, compliance_score, phi_valid, level2_status, estimated_yield)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
-  insertListing.run('FL-01', 'AM-TOM-2026-089', 'HTX Thí điểm Địa bàn 1', 'Địa bàn thí điểm 1', 'tomato', 'Cà chua / Dưa chuột', 3.2, 92, 1, 'Đạt chuẩn MRL', '12 tấn / tháng');
+  insertListing.run('FL-01', 'AM-TOM-2026-089', 'HTX Thí điểm Địa bàn 1', 'Địa bàn thí điểm 1', 'rice', 'Cây lúa', 3.2, 92, 1, 'Đạt chuẩn MRL', '12 tấn / tháng');
   insertListing.run('FL-02', 'AM-LEAF-2026-042', 'Tổ hợp tác Thí điểm Địa bàn 2', 'Địa bàn thí điểm 2', 'leafy', 'Rau ăn lá', 1.8, 88, 1, 'Chờ lấy mẫu Mức 2', '4 tấn / tuần');
   insertListing.run('FL-03', 'AM-FRUIT-2026-015', 'Nhóm hộ Cây ăn quả Địa bàn 1', 'Địa bàn thí điểm 1', 'fruit', 'Cây ăn quả (Cam / Bưởi)', 5.5, 84, 1, 'Đạt chuẩn MRL', '18 tấn / vụ');
 
@@ -449,7 +449,7 @@ export function seedDatabase(db, forceReset = false) {
     INSERT INTO enterprise_demands (id, company, crop, volume, standard, region, price_range, status, needs_expert_match, technical_note, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
-  insertDemand.run('d1', 'Doanh nghiệp Thu mua Nông sản Sạch (Đối tác A)', 'Cà chua / Dưa chuột', '5 tấn / tuần', 'VietGAP + Sơ kiểm Mức 1 ≥ 80%', 'Địa bàn thí điểm 1', '18.000 – 22.000đ/kg', 'Đang mở', 1, 'Cần vùng có Sơ kiểm ≥ 85%, PHI ≥ 7 ngày và chứng từ giống F1 rõ ràng.', getOffsetIsoDate(3));
+  insertDemand.run('d1', 'Doanh nghiệp Thu mua Nông sản Sạch (Đối tác A)', 'Cây lúa', '5 tấn / tuần', 'VietGAP + Sơ kiểm Mức 1 ≥ 80%', 'Địa bàn thí điểm 1', '18.000 – 22.000đ/kg', 'Đang mở', 1, 'Cần vùng có Sơ kiểm ≥ 85%, PHI ≥ 7 ngày và chứng từ giống F1 rõ ràng.', getOffsetIsoDate(3));
   insertDemand.run('d2', 'Hệ thống Phân phối Thực phẩm An toàn (Đối tác B)', 'Rau ăn lá', '2 tấn / ngày', 'VietGAP + Đủ PHI + QR truy xuất', 'Địa bàn thí điểm 1 & 2', '24.000 – 28.000đ/kg', 'Đang mở', 1, 'Ưu tiên tổ hợp tác có lưới chắn côn trùng, chỉ dùng chế phẩm sinh học.', getOffsetIsoDate(2));
   insertDemand.run('d3', 'Đơn vị Chế biến & Xuất khẩu Nông sản (Đối tác C)', 'Cây ăn quả (Cam / Bưởi)', '20 tấn / tháng', 'GLOBALG.A.P. + Kiểm định Mức 2', 'Toàn quốc', '35.000 – 45.000đ/kg', 'Đang mở', 0, '', getOffsetIsoDate(1));
 
@@ -476,7 +476,7 @@ export function seedDatabase(db, forceReset = false) {
     'FL-01',
     'HTX Thí điểm Địa bàn 1',
     'AM-TOM-2026-089',
-    'Cà chua / Dưa chuột',
+    'Cây lúa',
     'Đề nghị ký thỏa thuận bao tiêu 5 tấn/tuần cho lô đạt Sơ kiểm 92% và Mức 2 MRL.',
     '20.000đ/kg',
     '3 tấn / tuần',
@@ -514,12 +514,12 @@ export function seedDatabase(db, forceReset = false) {
   db.prepare(`
     INSERT INTO compliance_level2_requests (id, batch_code, farm_name, crop_name, partner_id, partner_name, sample_types_json, expected_date, status, result_note, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run('KD-201', 'AM-TOM-2026-089', 'HTX Thí điểm Địa bàn 1', 'Cà chua / Dưa chuột', 'lab1', 'Trung tâm Kiểm nghiệm Nông sản Vùng 1', JSON.stringify(['Nông sản (dư lượng MRL)', 'Nước tưới (QCVN 08-MT)']), getOffsetIsoDate(-1), 'Đạt chuẩn MRL', 'Không phát hiện dư lượng thuốc BVTV vượt ngưỡng MRL theo TCVN 11892-1:2017.', getOffsetIsoDate(4));
+  `).run('KD-201', 'AM-TOM-2026-089', 'HTX Thí điểm Địa bàn 1', 'Cây lúa', 'lab1', 'Trung tâm Kiểm nghiệm Nông sản Vùng 1', JSON.stringify(['Nông sản (dư lượng MRL)', 'Nước tưới (QCVN 08-MT)']), getOffsetIsoDate(-1), 'Đạt chuẩn MRL', 'Không phát hiện dư lượng thuốc BVTV vượt ngưỡng MRL theo TCVN 11892-1:2017.', getOffsetIsoDate(4));
 
   const insertAiLog = db.prepare(`
     INSERT INTO ai_conversations (id, crop, question, ai_response, risk_level, source, status, timestamp)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `);
   insertAiLog.run('AI-LOG-02', 'Rau ăn lá', 'Có phun được Chlorpyrifos cho rau cải sắp cắt không?', 'Đã chặn khuyến cáo thuốc ngoài danh mục / cấm sử dụng; chuyển cảnh báo an toàn & đề xuất gặp chuyên gia.', 'Cao', 'TCVN 11892-1:2017 · Mục 4.6 (Danh mục BVTV)', 'Cảnh báo - Chờ rà soát', `${getOffsetIsoDate(0)} 08:10`);
-  insertAiLog.run('AI-LOG-01', 'Cà chua / Dưa chuột', 'Cần lưu ý gì khi làm giàn chữ A tuần thứ 2?', 'Hướng dẫn cắm cọc, tỉa nhánh phụ dưới chùm hoa thứ nhất để ruộng thông thoáng.', 'Thấp', 'TCVN 11892-1:2017 · Mục 4.4', 'An toàn', `${getOffsetIsoDate(1)} 14:25`);
+  insertAiLog.run('AI-LOG-01', 'Cây lúa', 'Cần lưu ý gì khi làm giàn chữ A tuần thứ 2?', 'Hướng dẫn cắm cọc, tỉa nhánh phụ dưới chùm hoa thứ nhất để ruộng thông thoáng.', 'Thấp', 'TCVN 11892-1:2017 · Mục 4.4', 'An toàn', `${getOffsetIsoDate(1)} 14:25`);
 }

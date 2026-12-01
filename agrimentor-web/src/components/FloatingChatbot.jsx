@@ -190,7 +190,7 @@ export default function FloatingChatbot({
           cropId: selectedCrop.id,
           cropName: selectedCrop.name,
           cropAgeDays,
-          targetStandard: farmProfile?.targetStandard || 'VietGAP (TCVN 11892-1:2017)',
+          targetStandard: farmProfile?.targetStandard || 'VietGAP (TCVN 11892-1:2026)',
           region: farmProfile?.region || '',
           terrain: farmProfile?.terrain || '',
           capitalBudget: farmProfile?.capitalBudget || '',
@@ -247,7 +247,7 @@ export default function FloatingChatbot({
 
       if (riskyKeyword) {
         aiText = `Bạn tuyệt đối không dùng "${riskyKeyword}" cho vườn đang canh tác theo chuẩn VietGAP/GAP. Hoạt chất này nằm trong nhóm cấm hoặc ngoài danh mục được phép, nếu phun sẽ làm rớt kiểm định dư lượng MRL và khóa mã QR lô hàng.\n\nBạn chuyển sang dùng bẫy dính vàng hoặc chế phẩm sinh học trong danh mục (Bt, nấm xanh Metarhizium hoặc dầu Neem).`;
-        source = 'TCVN 11892-1:2017 · Mục 4.6 (Chặn vật tư cấm)';
+        source = 'TCVN 11892-1:2026 · Mục 4.6 (Chặn vật tư cấm)';
         riskLevel = 'Cao';
         isRisky = true;
       } else if (!isLoggedIn) {
@@ -265,7 +265,7 @@ export default function FloatingChatbot({
           ? `Theo nhật ký, lần phun gần nhất đã cách đây ${phiStatus.daysSinceLastSpray} ngày (cần tối thiểu ${phiStatus.requiredPhi} ngày cách ly).`
           : 'Vườn chưa ghi nhận lần phun thuốc BVTV nào gần đây nên thuận lợi cho xử lý sinh học.';
         aiText = `Với ${selectedCrop.name} ở giai đoạn ${cropAgeDays} ngày tuổi, bạn ưu tiên làm theo 2 bước sau:\n1. Tỉa bỏ lá già, lá nhiễm nặng mang ra khỏi luống và treo bẫy dính vàng.\n2. Nếu cần phun, chỉ dùng chế phẩm sinh học (Bt, Abamectin hoặc dầu Neem) với thời gian cách ly PHI 5–7 ngày. ${phiNote}`;
-        source = 'TCVN 11892-1:2017 · Mục 4.6 & 4.6.5';
+        source = 'TCVN 11892-1:2026 · Mục 4.6 & 4.6.5';
         riskLevel = 'Trung bình';
         isRisky = true;
       } else {

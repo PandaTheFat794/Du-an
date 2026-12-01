@@ -390,7 +390,7 @@ export default function FarmerPortal({
 
       if (riskyKeyword) {
         aiText = `Bạn tuyệt đối không dùng "${riskyKeyword}" cho vườn đang canh tác theo chuẩn VietGAP/GAP. Hoạt chất này nằm trong nhóm cấm hoặc ngoài danh mục được phép, nếu phun sẽ làm rớt kiểm định dư lượng MRL và khóa mã QR lô hàng.\n\nBạn chuyển sang dùng bẫy dính vàng hoặc chế phẩm sinh học trong danh mục (Bt, nấm xanh Metarhizium hoặc dầu Neem), rồi bấm "Hỏi Chuyên gia thật" để kỹ sư hướng dẫn xử lý thay thế an toàn.`;
-        source = 'TCVN 11892-1:2017 · Mục 4.6 (Chặn vật tư cấm)';
+        source = 'TCVN 11892-1:2026 · Mục 4.6 (Chặn vật tư cấm)';
         riskLevel = 'Cao';
         isRisky = true;
       } else if (isOffTopicLocal) {
@@ -412,7 +412,7 @@ export default function FarmerPortal({
             ? 'Tôi đã nhận ảnh lá bạn gửi; nếu vết bệnh lan nhanh quá 10% luống, hãy bấm "Hỏi Chuyên gia thật" để kỹ sư xem ảnh trực tiếp.'
             : 'Nếu bệnh lan nhanh hoặc cần kê đơn chi tiết theo tình trạng luống, bạn bấm "Hỏi Chuyên gia thật" nhé.'
         }`;
-        source = 'TCVN 11892-1:2017 · Mục 4.6 & 4.6.5';
+        source = 'TCVN 11892-1:2026 · Mục 4.6 & 4.6.5';
         riskLevel = 'Trung bình';
         isRisky = true;
       } else if (queryText.length < 18) {
@@ -420,7 +420,7 @@ export default function FarmerPortal({
         source = `${farmProfile.targetStandard} · Tư vấn trực tiếp`;
       } else if (lower.includes('phân') || lower.includes('tưới')) {
         aiText = `Ở giai đoạn hiện tại (${currentStage.stage}), bạn chú ý: ${currentStage.action}\n\nYêu cầu kỹ thuật cần giữ là: ${currentStage.tech} Nhớ chụp lại hóa đơn vật tư và ghi vào sổ nhật ký tuần.`;
-        source = 'TCVN 11892-1:2017 · Mục 4.4 & QCVN 08-MT';
+        source = 'TCVN 11892-1:2026 · Mục 4.4 & QCVN 08-MT';
       } else {
         aiText = `Việc cần ưu tiên trong tuần này (${currentStage.stage}): ${currentStage.action}\n\nĐiểm quan trọng cần giữ chuẩn: ${currentStage.rule}`;
       }
@@ -2149,7 +2149,7 @@ export default function FarmerPortal({
                 <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
                   <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
                   <span>
-                    <strong>Cảnh báo vật tư không đạt chuẩn:</strong> Phát hiện từ khóa "{liveMaterialWarning}". Theo TCVN 11892-1:2017, không được sử dụng phân tươi hoặc thuốc ngoài danh mục.
+                    <strong>Cảnh báo vật tư không đạt chuẩn:</strong> Phát hiện từ khóa "{liveMaterialWarning}". Theo TCVN 11892-1:2026, không được sử dụng phân tươi hoặc thuốc ngoài danh mục.
                   </span>
                 </div>
               )}
@@ -2501,7 +2501,7 @@ export default function FarmerPortal({
             <div className="rounded-2xl border border-black/5 bg-white p-5 shadow-soft space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-bold text-slate-900">
-                  M5. Sơ kiểm Mức 1 (TCVN 11892-1:2017)
+                  M5. Sơ kiểm Mức 1 (TCVN 11892-1:2026)
                 </h2>
                 <span
                   className={`rounded-full px-3 py-1 text-xs font-extrabold ${

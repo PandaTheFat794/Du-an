@@ -42,7 +42,11 @@ import {
   FARM_TERRAIN_OPTIONS,
   FARM_CAPITAL_OPTIONS,
 } from '../../data/mockData';
-import { getTodayVietnameseLabel } from '../FarmerNotificationCenter';
+import {
+  MiniFarmingCalendar,
+  getStageCountdown,
+  useRealtimeClock,
+} from '../FarmerNotificationCenter';
 import {
   LOG_TYPE_LABELS,
   calculateDaysBetween,
@@ -104,6 +108,8 @@ export default function FarmerPortal({
   const [speechNotice, setSpeechNotice] = useState('');
   const [escalateNotice, setEscalateNotice] = useState('');
   const [quickLogNotice, setQuickLogNotice] = useState('');
+  const [showCalendar, setShowCalendar] = useState(false);
+  const clock = useRealtimeClock(subTab === 'ai');
   const chatFileRef = useRef(null);
   const chatEndRef = useRef(null);
 
@@ -722,22 +728,25 @@ export default function FarmerPortal({
       {subTab === 'ai' && (
         <div className="space-y-6">
           {/* Today's Highlight Banner */}
-          <div className="rounded-2xl border border-emerald-200 bg-gradient-to-r from-[#EFF7F0] via-white to-[#EFF7F0] p-5 shadow-soft">
+          <div className="rounded-2xl border border-emerald-200 bg-gradient-to-r from-[#EFF7F0] via-white to-[#EFF7F0] p-5 shadow-soft space-y-4">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1B873F] px-3 py-1 text-xs font-bold text-white">
                     <Calendar className="h-3.5 w-3.5" />
-                    Hôm nay: {getTodayVietnameseLabel()}
+                    Hôm nay: {clock.dateLabel} · <span className="font-mono tabular-nums">{clock.timeLabel}</span>
                   </span>
                   <span className="rounded-full border border-emerald-200 bg-white px-3 py-1 text-xs font-bold text-emerald-900">
                     Ngày thứ {cropAgeDays} sau xuống giống
                   </span>
-                  {daysToNextStage !== null && (
-                    <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">
-                      Còn {daysToNextStage} ngày sang {nextStage.stage.split(':')[0]}
-                    </span>
-                  )}
+                  <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900 font-mono tabular-nums">
+                    {daysToNextStage !== null
+                      ? `Còn ${
+                          getStageCountdown(clock.now, farmProfile?.plantingDate, nextStage.dayStart)?.label ||
+                          `${daysToNextStage} ngày`
+                        } sang ${nextStage.stage.split(':')[0]}`
+                      : `Còn ${clock.remainingTodayLabel} hết ngày`}
+                  </span>
                 </div>
                 <h2 className="text-base sm:text-lg font-extrabold text-[#132A1C]">
                   Đang ở {currentStage.stage}
@@ -760,6 +769,14 @@ export default function FarmerPortal({
                 </button>
                 <button
                   type="button"
+                  onClick={() => setShowCalendar((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-4 py-2.5 text-xs font-bold text-[#1B873F] hover:bg-emerald-50"
+                >
+                  <Calendar className="h-4 w-4" />
+                  {showCalendar ? 'Ẩn lịch tháng' : 'Xem lịch tháng'}
+                </button>
+                <button
+                  type="button"
                   onClick={() => onOpenNotifications?.()}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-4 py-2.5 text-xs font-bold text-[#1B873F] hover:bg-emerald-50"
                 >
@@ -768,6 +785,14 @@ export default function FarmerPortal({
                 </button>
               </div>
             </div>
+            {showCalendar && (
+              <div className="max-w-md">
+                <MiniFarmingCalendar
+                  plantingDate={farmProfile?.plantingDate}
+                  logs={logs}
+                />
+              </div>
+            )}
           </div>
 
           {/* Horizontal Stages Row */}

@@ -20,7 +20,7 @@ export function upsertKnowledgeDoc(docInput = {}) {
   const cropIds =
     Array.isArray(docInput.cropIds) && docInput.cropIds.length > 0
       ? docInput.cropIds
-      : ['tomato', 'leafy', 'fruit'];
+      : ['rice', 'coffee', 'durian', 'dragonfruit', 'pepper', 'cashew', 'rubber', 'tea', 'sweetpotato'];
   const keywords = Array.isArray(docInput.keywords)
     ? docInput.keywords.map((k) => String(k).trim()).filter(Boolean)
     : String(docInput.keywords || '')
@@ -65,13 +65,13 @@ const OFF_TOPIC_PATTERNS =
 
 const AGRI_DOMAIN_TERMS = [
   'cây', 'trồng', 'vườn', 'ruộng', 'luống', 'đất', 'nước', 'tưới', 'giếng', 'mương',
-  'giống', 'hạt', 'cà chua', 'dưa chuột', 'dưa leo', 'rau', 'cải', 'xà lách', 'cam', 'bưởi',
-  'lá', 'rễ', 'thân', 'ngọn', 'hoa', 'quả', 'trái', 'giàn', 'tỉa', 'bao trái',
+  'giống', 'hạt', 'lúa', 'cà phê', 'sầu riêng', 'thanh long', 'hồ tiêu', 'tiêu', 'điều', 'cao su', 'chè', 'khoai lang',
+  'lá', 'rễ', 'thân', 'ngọn', 'hoa', 'quả', 'trái', 'tỉa', 'bao trái', 'cạo mủ', 'đốn chè', 'gieo sạ',
   'phân', 'đạm', 'urê', 'lân', 'kali', 'npk', 'vôi', 'hữu cơ', 'vi sinh', 'trichoderma',
-  'thuốc', 'bvtv', 'sâu', 'bệnh', 'nấm', 'vi khuẩn', 'virus', 'đốm', 'sương mai', 'thán thư',
-  'bọ', 'rầy', 'rệp', 'nhện', 'ruồi vàng', 'bẫy', 'neem', 'abamectin', 'matrine', 'bt',
-  'phi', 'cách ly', 'mrl', 'dư lượng', 'nitrat', 'kim loại nặng', 'ec', 'mặn', 'ph',
-  'vietgap', 'asean gap', 'globalgap', 'globalg.a.p', 'gap', 'tcvn', 'qcvn', '372',
+  'thuốc', 'bvtv', 'sâu', 'bệnh', 'nấm', 'vi khuẩn', 'virus', 'đốm', 'sương mai', 'thán thư', 'đạo ôn', 'sùng hà',
+  'bọ', 'rầy', 'rệp', 'nhện', 'ruồi vàng', 'bẫy', 'neem', 'abamectin', 'matrine', 'bt', 'metarhizium',
+  'phi', 'cách ly', 'mrl', 'dư lượng', 'nitrat', 'kim loại nặng', 'cadimi', 'vàng o', 'ec', 'mặn', 'ph',
+  'vietgap', 'srp', 'awd', 'eudr', 'puc', 'phc', 'rainforest', 'fairtrade', 'organic', 'globalgap', 'globalg.a.p', 'gap', 'tcvn', 'qcvn', '372',
   'nhật ký', 'sơ kiểm', 'kiểm định', 'mức 1', 'mức 2', 'qr', 'mã lô', 'truy xuất',
   'thu hoạch', 'bảo quản', 'sơ chế', 'đóng thùng', 'vỏ bao bì', 'chuyên gia', 'htx',
   'doanh nghiệp', 'thu mua', 'tuần này', 'giai đoạn', 'mùa vụ', 'thời tiết', 'mưa', 'ẩm',
@@ -97,7 +97,7 @@ export function isAgricultureRelevant(question = '', hasImage = false) {
   return false;
 }
 
-export function retrieveRelevantDocs(query = '', cropId = 'tomato', topK = 3, targetStandard = '') {
+export function retrieveRelevantDocs(query = '', cropId = 'rice', topK = 3, targetStandard = '') {
   const normalized = String(query || '').toLowerCase();
   const stdLower = String(targetStandard || '').toLowerCase();
   const scored = KNOWLEDGE_BASE.map((doc) => {
@@ -143,7 +143,7 @@ function buildLocalRagAnswer({ question, cropName, cropAgeDays, region, terrain,
       answer: sanitizeExpertText(
         `Với ${cropName} khoảng ${cropAgeDays} ngày tuổi, để bắt đúng tình trạng ngoài ruộng, bạn kiểm tra giúp tôi 3 điểm sau:\n1. Vết bệnh hoặc sâu hại đang nằm ở lá gốc, ngọn non hay trên trái?\n2. Ba ngày vừa rồi ruộng có bị mưa ẩm kéo dài hay tưới vào chiều tối không?\n3. Đợt bón phân hoặc phun thuốc gần nhất bạn thực hiện cách đây mấy ngày?`
       ),
-      source: `${docs[0]?.source || 'TCVN 11892-1:2017'} · Tư vấn trực tiếp`,
+      source: `${docs[0]?.source || 'TCVN 11892-1:2026'} · Tư vấn trực tiếp`,
       riskLevel: 'Thấp',
       isRisky: false,
       mode: 'rag-local',
@@ -215,7 +215,7 @@ async function callGeminiWithRag({
     'PHẠM VI BẮT BUỘC:',
     '0. Bạn CHỈ tư vấn các vấn đề thuộc lĩnh vực trồng trọt, chăm sóc cây trồng, đất, nước tưới, phân bón, phòng trừ sâu bệnh, tiêu chuẩn GAP, thời gian cách ly PHI và truy xuất nguồn gốc nông sản. Nếu người dùng hỏi hoặc nhờ làm việc ngoài phạm vi (như viết văn, làm thơ, kể chuyện, viết code, giải toán, nấu ăn, giải trí...), HÃY TỪ CHỐI LỊCH SỰ trong 1-2 câu và mời họ hỏi về vườn trồng.',
     'PHONG CÁCH TRẢ LỜI NHƯ CHUYÊN GIA THẬT:',
-    '1. Nói chuyện tự nhiên, đi thẳng vào nguyên nhân và cách xử lý ngoài ruộng. Tuyệt đối KHÔNG mở đầu máy móc kiểu "Ngữ cảnh Cà chua (42 ngày tuổi)..." hay "Dựa trên kho tri thức...".',
+    '1. Nói chuyện tự nhiên, đi thẳng vào nguyên nhân và cách xử lý ngoài ruộng. Tuyệt đối KHÔNG mở đầu máy móc kiểu "Ngữ cảnh Cây lúa (43 ngày tuổi)..." hay "Dựa trên kho tri thức...".',
     '2. Chỉ khuyến cáo kỹ thuật, phân bón và chế phẩm BVTV nằm trong TÀI LIỆU THAM CHIẾU ĐÃ DUYỆT bên dưới; tuyệt đối không tự bịa tên hoặc liều lượng thuốc hóa học ngoài danh mục.',
     '3. TUYỆT ĐỐI KHÔNG dùng ký tự markdown như *, **, #, hay gạch đầu dòng bằng dấu sao. Chỉ viết đoạn văn ngắn gọn hoặc đánh số 1., 2., 3. rõ ràng, dễ đọc trên điện thoại.',
     '4. Nếu thông tin mô tả còn thiếu, hỏi lại 2-3 câu thực tế về vị trí vết bệnh trên lá/quả, thời tiết 2-3 ngày qua và lần bón/phun gần nhất.',
@@ -330,10 +330,10 @@ async function callGeminiWithRag({
 
 export async function askAgriMentorAi({
   question = '',
-  cropId = 'tomato',
-  cropName = 'Cà chua / Dưa chuột',
-  cropAgeDays = 42,
-  targetStandard = 'VietGAP (TCVN 11892-1:2017)',
+  cropId = 'rice',
+  cropName = 'Cây lúa',
+  cropAgeDays = 43,
+  targetStandard = 'VietGAP (TCVN 11892-1:2026)',
   region = '',
   terrain = '',
   capitalBudget = '',
@@ -353,7 +353,7 @@ export async function askAgriMentorAi({
       answer: sanitizeExpertText(
         `Bạn tuyệt đối không dùng "${banned}" cho vườn đang canh tác theo chuẩn VietGAP/GAP. Hoạt chất này nằm trong nhóm cấm hoặc ngoài danh mục được phép, nếu phun sẽ làm rớt kiểm định dư lượng MRL và khóa mã QR lô hàng.\n\nBạn nên chuyển sang bẫy dính vàng hoặc chế phẩm sinh học trong danh mục (như Bt, nấm xanh Metarhizium hoặc dầu Neem), đồng thời bấm "Hỏi Chuyên gia thật" để kỹ sư hướng dẫn phương án thay thế an toàn.`
       ),
-      source: 'TCVN 11892-1:2017 · Mục 4.6 (Chặn vật tư cấm)',
+      source: 'TCVN 11892-1:2026 · Mục 4.6 (Chặn vật tư cấm)',
       riskLevel: 'Cao',
       isRisky: true,
       mode: 'safety-guardrail',

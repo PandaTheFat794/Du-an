@@ -79,6 +79,9 @@ export default function App() {
   const [farmProfile, setFarmProfile] = useState(() =>
     loadState('farmProfile', INITIAL_FARM_PROFILE)
   );
+  const [savedFarmProfiles, setSavedFarmProfiles] = useState(() =>
+    loadState('savedFarmProfiles', [INITIAL_FARM_PROFILE])
+  );
   const [logs, setLogs] = useState(() =>
     loadState('logs', INITIAL_FARMING_LOGS)
   );
@@ -128,6 +131,9 @@ export default function App() {
   const applyBootstrapPayload = (data) => {
     if (!data) return;
     if (data.farmProfile) setFarmProfile(data.farmProfile);
+    if (Array.isArray(data.savedFarmProfiles) && data.savedFarmProfiles.length > 0) {
+      setSavedFarmProfiles(data.savedFarmProfiles);
+    }
     if (Array.isArray(data.checkedIds)) setCheckedIds(data.checkedIds);
     if (Array.isArray(data.logs)) setLogs(data.logs);
     if (Array.isArray(data.batches)) setBatches(data.batches);
@@ -183,6 +189,7 @@ export default function App() {
   useEffect(() => saveState('accounts', accounts), [accounts]);
   useEffect(() => saveState('currentUser', currentUser), [currentUser]);
   useEffect(() => saveState('farmProfile', farmProfile), [farmProfile]);
+  useEffect(() => saveState('savedFarmProfiles', savedFarmProfiles), [savedFarmProfiles]);
   useEffect(() => saveState('logs', logs), [logs]);
   useEffect(() => saveState('checkedIds', checkedIds), [checkedIds]);
   useEffect(() => saveState('batches', batches), [batches]);
@@ -294,6 +301,46 @@ export default function App() {
       }
       return next;
     });
+  };
+
+  const handleSaveNewFarmProfile = async (profileInput, cropName) => {
+    if (apiOnline) {
+      try {
+        const res = await apiRequest('/api/farm/profiles', {
+          method: 'POST',
+          body: { farmProfile: profileInput, cropName },
+        });
+        if (res.profile) {
+          setSavedFarmProfiles((prev) => [res.profile, ...prev]);
+          setFarmProfile(res.profile);
+        }
+        if (res.listing) {
+          setFarmListings((prev) => [res.listing, ...prev]);
+        }
+        return { ok: true, profile: res.profile };
+      } catch (err) {
+        return { ok: false, error: err.message };
+      }
+    }
+    const localId = `PLOT-${Date.now().toString().slice(-6)}`;
+    const localProfile = { ...profileInput, id: localId };
+    const localListing = {
+      id: `FL-${Date.now().toString().slice(-6)}`,
+      batchCode: `AM-${(profileInput.cropId || 'CROP').toUpperCase().slice(0, 4)}-2026`,
+      farmName: localProfile.farmName,
+      region: `${localProfile.region} · ${localProfile.terrain}`,
+      cropId: localProfile.cropId,
+      cropName: cropName || localProfile.cropId,
+      areaHa: Number(localProfile.areaHa) || 0.5,
+      complianceScore: 0,
+      phiValid: true,
+      level2Status: 'Hồ sơ mới đăng ký',
+      estimatedYield: `${localProfile.areaHa || 0.5} ha · Vốn ${localProfile.capitalBudget}`,
+    };
+    setSavedFarmProfiles((prev) => [localProfile, ...prev]);
+    setFarmProfile(localProfile);
+    setFarmListings((prev) => [localListing, ...prev]);
+    return { ok: true, profile: localProfile };
   };
 
   const handleUpdateCheckedIds = (updater) => {
@@ -1250,6 +1297,8 @@ export default function App() {
                 onOpenTrace={openTracePage}
                 farmProfile={farmProfile}
                 setFarmProfile={handleUpdateFarmProfile}
+                savedFarmProfiles={savedFarmProfiles}
+                onSaveNewFarmProfile={handleSaveNewFarmProfile}
                 logs={logs}
                 onAddLog={handleAddLog}
                 onDeleteLog={handleDeleteLog}

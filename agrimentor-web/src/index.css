@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
 :root {
   --g-main: #FCFEFC;
   --g-alt: #EFF7F0;
@@ -15,11 +20,17 @@
 @layer base {
   html {
     scroll-behavior: smooth;
-    font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans);
     color: var(--ink);
     background-color: var(--g-main);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
     caret-color: var(--accent);
+  }
+
+  body {
+    font-family: var(--font-sans);
   }
 
   ::selection {
@@ -29,6 +40,10 @@
 
   h1, h2, h3 {
     text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
   }
 
   a,
@@ -44,7 +59,7 @@
 
   code,
   .font-mono {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
 
@@ -76,14 +91,14 @@
 }
 
 .font-editorial {
-  font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   font-weight: 700;
-  letter-spacing: -0.024em;
-  line-height: 1.14;
+  letter-spacing: -0.022em;
+  line-height: 1.15;
 }
 
 .heading-display {
-  font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   font-weight: 800;
   letter-spacing: -0.025em;
   line-height: 1.12;

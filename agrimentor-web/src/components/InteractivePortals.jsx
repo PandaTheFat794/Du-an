@@ -34,6 +34,7 @@ export default function InteractivePortals({
   onSaveNewFarmProfile,
   logs,
   onAddLog,
+  onUpdateLog,
   onDeleteLog,
   checkedIds,
   setCheckedIds,
@@ -183,6 +184,7 @@ export default function InteractivePortals({
             onSaveNewFarmProfile={onSaveNewFarmProfile}
             logs={logs}
             onAddLog={onAddLog}
+            onUpdateLog={onUpdateLog}
             onDeleteLog={onDeleteLog}
             checkedIds={checkedIds}
             setCheckedIds={setCheckedIds}

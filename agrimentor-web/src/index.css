@@ -76,17 +76,32 @@
 }
 
 .font-editorial {
-  font-family: 'Plus Jakarta Sans', 'Be Vietnam Pro', system-ui, sans-serif;
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
   font-weight: 700;
-  letter-spacing: -0.028em;
-  line-height: 1.1;
+  letter-spacing: -0.024em;
+  line-height: 1.14;
 }
 
 .heading-display {
-  font-family: 'Plus Jakarta Sans', 'Be Vietnam Pro', system-ui, sans-serif;
-  font-weight: 700;
-  letter-spacing: -0.028em;
-  line-height: 1.1;
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+}
+
+@keyframes typing-wave {
+  0%, 100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  45% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+.typing-dot {
+  animation: typing-wave 1.05s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 .shadow-soft {
@@ -165,6 +180,11 @@
   .hover-lift,
   .nav-link-underline::after {
     transition: none;
+  }
+
+  .typing-dot {
+    animation: none;
+    opacity: 0.7;
   }
 
   button:not(:disabled):active,

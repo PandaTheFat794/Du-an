@@ -844,7 +844,7 @@ export default function App() {
     }
     const localDoc = {
       id: `KB-${Date.now().toString().slice(-5)}`,
-      cropIds: ['tomato', 'leafy', 'fruit'],
+      cropIds: ['rice', 'coffee', 'durian', 'dragonfruit', 'pepper', 'cashew', 'rubber', 'tea', 'sweetpotato'],
       version: docInput.version || 'v2.2',
       reviewer: docInput.reviewer || 'Hội đồng Nông học',
       updatedAt: getOffsetIsoDate(0),
@@ -1327,7 +1327,7 @@ export default function App() {
           onNavigate={navigateToView}
           onOpenAuth={openAuthView}
           onLogout={() => handleLogout()}
-          onOpenSampleTrace={() => openTracePage(batches[0]?.code || 'AM-TOM-2026-089')}
+          onOpenSampleTrace={() => openTracePage(batches[0]?.code || 'AM-RICE-2026-089')}
           unreadNotificationCount={unreadNotificationCount}
           onOpenNotifications={() => setIsNotificationOpen(true)}
         />
@@ -1464,7 +1464,7 @@ export default function App() {
           onOpenPricing={openPricing}
           onLogAiSafety={handleLogAiSafety}
           onEscalateToExpert={handleEscalateToExpert}
-          onOpenExpertTab={() => navigateToView('farmer')}
+          onOpenExpertTab={() => handleNavigateFarmerTab('ai')}
           chatMessages={chatMessages}
           setChatMessages={setChatMessages}
         />

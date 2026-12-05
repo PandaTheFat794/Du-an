@@ -148,7 +148,7 @@ export default function PublicTracePage({
                 type="text"
                 value={searchCode}
                 onChange={(e) => setSearchCode(e.target.value)}
-                placeholder="Nhập mã lô in trên tem QR (vd: AM-TOM-2026-089)..."
+                placeholder="Nhập mã lô in trên tem QR (vd: AM-RICE-2026-089)..."
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pl-9 pr-3 text-xs font-mono text-slate-800 focus:border-[#1B873F] focus:bg-white focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
               />
             </div>
@@ -196,25 +196,29 @@ export default function PublicTracePage({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="rounded-2xl border border-emerald-100 bg-white p-4 shadow-soft">
             <div className="text-xs text-slate-500 flex items-center gap-1.5">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Sơ kiểm Mức 1
+              <CheckCircle2 className={`h-4 w-4 ${batch.complianceScore >= 80 ? 'text-emerald-600' : 'text-rose-600'}`} /> Sơ kiểm Mức 1
             </div>
-            <div className="mt-1.5 text-2xl font-extrabold text-emerald-700">
+            <div className={`mt-1.5 text-2xl font-extrabold tabular-nums ${batch.complianceScore >= 80 ? 'text-emerald-700' : 'text-rose-700'}`}>
               {batch.complianceScore}%
             </div>
             <div className="text-[11px] text-slate-500 mt-0.5">
-              Đạt đủ 5 tiêu chí bắt buộc (ngưỡng ≥ 80%)
+              {batch.complianceScore >= 80
+                ? 'Đạt đủ 5 tiêu chí bắt buộc (ngưỡng ≥ 80%)'
+                : 'Chưa đạt ngưỡng tối thiểu 80%'}
             </div>
           </div>
 
           <div className="rounded-2xl border border-emerald-100 bg-white p-4 shadow-soft">
             <div className="text-xs text-slate-500 flex items-center gap-1.5">
-              <Calendar className="h-4 w-4 text-emerald-600" /> Thời gian cách ly PHI
+              <Calendar className={`h-4 w-4 ${batch.phiDaysActual >= batch.phiDaysRequired ? 'text-emerald-600' : 'text-rose-600'}`} /> Thời gian cách ly PHI
             </div>
-            <div className="mt-1.5 text-2xl font-extrabold text-slate-900">
+            <div className="mt-1.5 text-2xl font-extrabold tabular-nums text-slate-900">
               {batch.phiDaysActual}/{batch.phiDaysRequired} ngày
             </div>
-            <div className="text-[11px] text-emerald-700 font-semibold mt-0.5">
-              Đủ thời gian cách ly an toàn
+            <div className={`text-[11px] font-semibold mt-0.5 ${batch.phiDaysActual >= batch.phiDaysRequired ? 'text-emerald-700' : 'text-rose-700'}`}>
+              {batch.phiDaysActual >= batch.phiDaysRequired
+                ? 'Đủ thời gian cách ly an toàn'
+                : 'Chưa đủ thời gian cách ly PHI'}
             </div>
           </div>
 

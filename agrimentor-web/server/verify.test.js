@@ -72,9 +72,9 @@ test('1 & 2. Server blocks QR batch on failed mandatory criterion, insufficient 
     batch: {
       code: 'AM-TEST-2026-999',
       secretPin: '123456',
-      productName: 'Cà chua Beef Test',
+      productName: 'Lúa chất lượng cao Test',
       farm: 'HTX Test',
-      region: 'Địa bàn thí điểm 1',
+      region: 'Đồng bằng sông Hồng',
       standard: 'VietGAP',
       harvestDate: '29/11/2026',
       lastSprayDate: '08/11/2026',
@@ -85,8 +85,8 @@ test('1 & 2. Server blocks QR batch on failed mandatory criterion, insufficient 
       logs: [],
     },
     listingMeta: {
-      cropId: 'tomato',
-      cropName: 'Cà chua / Dưa chuột',
+      cropId: 'rice',
+      cropName: 'Cây lúa',
       areaHa: 0.5,
       complianceScore: 92,
       phiValid: true,
@@ -179,24 +179,24 @@ test('1 & 2. Server blocks QR batch on failed mandatory criterion, insufficient 
   assert.equal(passBatch.status, 201);
 });
 
-test('3. Anti-counterfeit 6-digit PIN verification & FL-03 fruit batch consistency', async () => {
+test('3. Anti-counterfeit 6-digit PIN verification & FL-03 durian batch consistency', async () => {
   const boot = await reqJson('/api/bootstrap');
   assert.equal(boot.status, 200);
-  const fruitBatch = boot.data.batches.find((b) => b.code === 'AM-FRUIT-2026-015');
-  assert.ok(fruitBatch, 'Expected AM-FRUIT-2026-015 in seeded batches');
+  const durianBatch = boot.data.batches.find((b) => b.code === 'AM-DURI-2026-015');
+  assert.ok(durianBatch, 'Expected AM-DURI-2026-015 in seeded batches');
   const fl03 = boot.data.farmListings.find((f) => f.id === 'FL-03');
-  assert.equal(fl03?.batchCode, 'AM-FRUIT-2026-015');
+  assert.equal(fl03?.batchCode, 'AM-DURI-2026-015');
 
   const wrongPin = await reqJson('/api/trace/verify-pin', {
     method: 'POST',
-    body: { batchCode: 'AM-TOM-2026-089', pin: '000000' },
+    body: { batchCode: 'AM-RICE-2026-089', pin: '000000' },
   });
   assert.equal(wrongPin.status, 200);
   assert.equal(wrongPin.data.valid, false);
 
   const validPin = await reqJson('/api/trace/verify-pin', {
     method: 'POST',
-    body: { batchCode: 'AM-TOM-2026-089', pin: '839201' },
+    body: { batchCode: 'AM-RICE-2026-089', pin: '839201' },
   });
   assert.equal(validPin.status, 200);
   assert.equal(validPin.data.valid, true);
@@ -206,7 +206,7 @@ test('3. Anti-counterfeit 6-digit PIN verification & FL-03 fruit batch consisten
   for (let i = 0; i < 4; i += 1) {
     lastVerify = await reqJson('/api/trace/verify-pin', {
       method: 'POST',
-      body: { batchCode: 'AM-TOM-2026-089', pin: '839201' },
+      body: { batchCode: 'AM-RICE-2026-089', pin: '839201' },
     });
   }
   assert.equal(lastVerify.data.valid, true);
@@ -243,8 +243,8 @@ test('4. AI guardrail, escalation -> expert reply -> rating, AI log escalation &
     token: farmerToken,
     body: {
       farmer: 'Hộ nông dân Test',
-      crop: 'Cà chua (Ngày 42)',
-      question: 'Lá có đốm nâu đồng tâm và sâu ăn lá, xử lý thế nào?',
+      crop: 'Cây lúa (Ngày 42)',
+      question: 'Lá lúa có đốm nâu và sâu cuốn lá, xử lý sinh học thế nào?',
     },
   });
   assert.equal(ticketRes.status, 201);
@@ -306,9 +306,9 @@ test('5. Two-way M6 cooperation offer: Enterprise sends -> Farmer accepts', asyn
       companyName: 'Đối tác B',
       farmListingId: 'FL-02',
       farmName: 'Tổ hợp tác Thí điểm Địa bàn 2',
-      batchCode: 'AM-LEAF-2026-042',
-      cropName: 'Rau ăn lá',
-      message: 'Thu mua 2 tấn/ngày rau cải ngọt.',
+      batchCode: 'AM-COFF-2026-042',
+      cropName: 'Cây cà phê',
+      message: 'Thu mua 8 tấn cà phê Robusta đạt EUDR.',
     },
   });
   assert.equal(offerRes.status, 201);
@@ -383,7 +383,7 @@ test('7. Expert-Enterprise bridge, demand management, offer cancellation, and En
     token: entToken,
     body: {
       company: 'Siêu thị Xanh Test',
-      crop: 'Cà chua / Dưa chuột',
+      crop: 'Cây lúa',
       volume: '3 tấn / tuần',
       needsExpertMatch: true,
       technicalNote: 'Cần Sơ kiểm >= 85%, PHI đạt chuẩn.',
@@ -439,19 +439,19 @@ test('7. Expert-Enterprise bridge, demand management, offer cancellation, and En
     body: {
       offerKey: 'farm-FL-03',
       farmListingId: 'FL-03',
-      farmName: 'Nhóm hộ Cây ăn quả Địa bàn 1',
-      batchCode: 'AM-FRUIT-2026-015',
-      cropName: 'Cây ăn quả (Cam / Bưởi)',
-      proposedPrice: '38.000đ/kg',
+      farmName: 'Nhóm hộ Sầu riêng Địa bàn 1',
+      batchCode: 'AM-DURI-2026-015',
+      cropName: 'Cây sầu riêng',
+      proposedPrice: '85.000đ/kg',
       proposedVolume: '18 tấn / vụ',
       recommendationId: recId,
       endorsedByExpert: 'TS. Nguyễn Văn Nam',
-      expertNote: 'Vùng cây ăn quả đạt Sơ kiểm 84% và đã có phiếu MRL Mức 2.',
+      expertNote: 'Vùng sầu riêng đạt Sơ kiểm 84% và đã có phiếu MRL Mức 2.',
       message: 'Đề nghị bao tiêu theo giới thiệu của chuyên gia.',
     },
   });
   assert.equal(offerFromRec.status, 201);
-  assert.equal(offerFromRec.data.offer.proposedPrice, '38.000đ/kg');
+  assert.equal(offerFromRec.data.offer.proposedPrice, '85.000đ/kg');
   assert.equal(offerFromRec.data.offer.endorsedByExpert, 'TS. Nguyễn Văn Nam');
 
   // E. Enterprise cancels pending offer -> status becomes 'Đã hủy' and can re-send
@@ -481,9 +481,9 @@ test('7. Expert-Enterprise bridge, demand management, offer cancellation, and En
     method: 'POST',
     token: entToken,
     body: {
-      batchCode: 'AM-LEAF-2026-042',
+      batchCode: 'AM-COFF-2026-042',
       farmName: 'Tổ hợp tác Thí điểm Địa bàn 2',
-      cropName: 'Rau ăn lá',
+      cropName: 'Cây cà phê',
       partnerId: 'lab1',
       partnerName: 'Trung tâm Kiểm nghiệm Nông sản Vùng 1',
       sampleTypes: ['Nông sản (dư lượng MRL)'],
@@ -528,7 +528,7 @@ test('8. Multi-farmer isolation: separate plots, terrain/budget/plantingDate & l
     body: {
       farmProfile: {
         ...newBoot1.data.farmProfile,
-        cropId: 'leafy',
+        cropId: 'coffee',
         terrain: 'Đất đỏ bazan cao nguyên',
         capitalBudget: '50 – 150 triệu đ/vụ',
         plantingDate: '2026-11-20',
@@ -542,23 +542,40 @@ test('8. Multi-farmer isolation: separate plots, terrain/budget/plantingDate & l
     method: 'POST',
     token: newToken,
     body: {
-      date: '2026-11-30',
+      farmId: newBoot1.data.farmProfile.id,
+      date: todayIso(),
       type: 'irrigation',
       material: 'Tưới nước sạch hộ mới',
       phiDays: 0,
       note: 'Ghi riêng cho hộ mới',
+      createdAt: `${todayIso()} 08:00`,
     },
   });
   assert.equal(addLogRes.status, 201);
 
+  const editLogRes = await reqJson(`/api/logs/${encodeURIComponent(addLogRes.data.log.id)}`, {
+    method: 'PUT',
+    token: newToken,
+    body: {
+      date: todayIso(),
+      type: 'irrigation',
+      material: 'Tưới nhỏ giọt hộ mới (đã sửa)',
+      phiDays: 0,
+      note: 'Cập nhật trong 24h',
+    },
+  });
+  assert.equal(editLogRes.status, 200);
+  assert.equal(editLogRes.data.log.material, 'Tưới nhỏ giọt hộ mới (đã sửa)');
+  assert.equal(editLogRes.data.log.farmId, newBoot1.data.farmProfile.id);
+
   const newBoot2 = await reqJson('/api/bootstrap', { token: newToken });
-  assert.equal(newBoot2.data.farmProfile.cropId, 'leafy');
+  assert.equal(newBoot2.data.farmProfile.cropId, 'coffee');
   assert.equal(newBoot2.data.farmProfile.terrain, 'Đất đỏ bazan cao nguyên');
   assert.equal(newBoot2.data.farmProfile.capitalBudget, '50 – 150 triệu đ/vụ');
   assert.equal(newBoot2.data.farmProfile.plantingDate, '2026-11-20');
   assert.equal(newBoot2.data.logs.length, 1);
 
-  // Demo farmer (ACC-FARM-01) must remain untouched
+  // Demo farmer (ACC-FARMER-01) must remain untouched
   const demoToken = await loginAs('nongdan@agrimentor.vn');
   const demoBoot = await reqJson('/api/bootstrap', { token: demoToken });
   assert.equal(demoBoot.data.farmProfile.cropId, 'rice');

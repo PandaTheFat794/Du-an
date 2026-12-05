@@ -175,7 +175,7 @@ function getOrCreateFarmerPlot(db, user = null) {
   if (!user || user.role !== 'farmer') {
     return db.prepare('SELECT * FROM farms_plots WHERE id = ?').get('PLOT-01');
   }
-  if (user.id === 'ACC-FARM-01') {
+  if (user.id === 'ACC-FARMER-01' || user.id === 'ACC-FARM-01') {
     return db.prepare('SELECT * FROM farms_plots WHERE id = ?').get('PLOT-01');
   }
   const existing = db.prepare('SELECT * FROM farms_plots WHERE user_id = ? LIMIT 1').get(user.id);
@@ -548,7 +548,7 @@ export function createApiServer({
         const leadsRow = db.prepare('SELECT COUNT(*) AS cnt FROM contact_leads').get();
         const plotRows =
           authUser?.role === 'farmer'
-            ? authUser.id === 'ACC-FARM-01'
+            ? authUser.id === 'ACC-FARMER-01' || authUser.id === 'ACC-FARM-01'
               ? db.prepare("SELECT * FROM farms_plots WHERE user_id = ? OR id = 'PLOT-01' ORDER BY rowid DESC").all(authUser.id)
               : db.prepare('SELECT * FROM farms_plots WHERE user_id = ? ORDER BY rowid DESC').all(authUser.id)
             : plot
@@ -572,6 +572,7 @@ export function createApiServer({
             ? {
                 id: plot.id,
                 farmName: plot.farm_name,
+                pucCode: plot.puc_code || '',
                 region: plot.region,
                 terrain: plot.terrain || 'Đất phù sa đồng bằng',
                 capitalBudget: plot.capital_budget || '20 – 50 triệu đ/vụ',
@@ -643,8 +644,11 @@ export function createApiServer({
         const user = requireAuth(req, res, ['farmer']);
         if (!user) return;
         const body = await readJsonBody(req);
-        const currentPlot = getOrCreateFarmerPlot(db, user);
         const profile = body.farmProfile || {};
+        const requestedPlot = profile.id
+          ? db.prepare('SELECT * FROM farms_plots WHERE id = ? AND user_id = ?').get(profile.id, user.id)
+          : null;
+        const currentPlot = requestedPlot || getOrCreateFarmerPlot(db, user);
         const checkedIds = Array.isArray(body.checkedIds)
           ? body.checkedIds
           : JSON.parse(currentPlot?.checked_ids_json || '[]');
@@ -815,7 +819,7 @@ export function createApiServer({
         if (!user) return;
         const id = decodeURIComponent(pathname.slice('/api/logs/'.length));
         const existing =
-          user.id === 'ACC-FARM-01'
+          user.id === 'ACC-FARMER-01' || user.id === 'ACC-FARM-01'
             ? db.prepare('SELECT * FROM farming_logs WHERE id = ? AND (user_id = ? OR user_id IS NULL)').get(id, user.id)
             : db.prepare('SELECT * FROM farming_logs WHERE id = ? AND user_id = ?').get(id, user.id);
         if (!existing) {
@@ -866,6 +870,7 @@ export function createApiServer({
         sendJson(res, 200, {
           log: {
             id,
+            farmId: existing.farm_id || null,
             date: body.date,
             type: body.type,
             material: String(body.material).trim(),
@@ -885,7 +890,7 @@ export function createApiServer({
         const user = requireAuth(req, res, ['farmer']);
         if (!user) return;
         const id = decodeURIComponent(pathname.slice('/api/logs/'.length));
-        if (user.id === 'ACC-FARM-01') {
+        if (user.id === 'ACC-FARMER-01' || user.id === 'ACC-FARM-01') {
           db.prepare('DELETE FROM farming_logs WHERE id = ? AND (user_id = ? OR user_id IS NULL)').run(id, user.id);
         } else {
           db.prepare('DELETE FROM farming_logs WHERE id = ? AND user_id = ?').run(id, user.id);
@@ -952,7 +957,7 @@ export function createApiServer({
           batch.code,
           batch.farm,
           batch.region,
-          listingMeta.cropId || 'tomato',
+          listingMeta.cropId || 'rice',
           listingMeta.cropName || batch.productName,
           Number(listingMeta.areaHa) || 0.5,
           Number(batch.complianceScore) || 80,
@@ -980,7 +985,7 @@ export function createApiServer({
         `).run(
           id,
           body.farmer || user.fullName,
-          body.crop || 'Cà chua',
+          body.crop || 'Cây lúa',
           body.question || 'Cần tư vấn trực tiếp',
           category,
           'Chờ chuyên gia',
@@ -995,7 +1000,7 @@ export function createApiServer({
           ticket: {
             id,
             farmer: body.farmer || user.fullName,
-            crop: body.crop || 'Cà chua',
+            crop: body.crop || 'Cây lúa',
             question: body.question || 'Cần tư vấn trực tiếp',
             category,
             status: 'Chờ chuyên gia',
@@ -1353,10 +1358,10 @@ export function createApiServer({
         `).run(
           id,
           String(body.company).trim(),
-          String(body.crop || 'Cà chua / Dưa chuột'),
+          String(body.crop || 'Cây lúa'),
           String(body.volume).trim(),
           String(body.standard || 'VietGAP + Sơ kiểm Mức 1 ≥ 80%'),
-          String(body.region || 'Địa bàn thí điểm 1'),
+          String(body.region || 'Đồng bằng sông Hồng'),
           String(body.priceRange || 'Thỏa thuận'),
           status,
           needsExpertMatch,
@@ -1367,10 +1372,10 @@ export function createApiServer({
           demand: {
             id,
             company: String(body.company).trim(),
-            crop: String(body.crop || 'Cà chua / Dưa chuột'),
+            crop: String(body.crop || 'Cây lúa'),
             volume: String(body.volume).trim(),
             standard: String(body.standard || 'VietGAP + Sơ kiểm Mức 1 ≥ 80%'),
-            region: String(body.region || 'Địa bàn thí điểm 1'),
+            region: String(body.region || 'Đồng bằng sông Hồng'),
             priceRange: String(body.priceRange || 'Thỏa thuận'),
             status,
             needsExpertMatch: Boolean(needsExpertMatch),

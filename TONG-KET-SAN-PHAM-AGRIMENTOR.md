@@ -9,7 +9,7 @@ Tài liệu tổng hợp toàn bộ sản phẩm **AgriMentor** phục vụ gử
 **AgriMentor** là nền tảng web hỗ trợ nông dân/hợp tác xã canh tác theo tiêu chuẩn VietGAP / ASEAN GAP / GLOBALG.A.P., kết nối chuyên gia nông học (SLA 24h), minh bạch hóa nhật ký điện tử để xuất **mã QR truy xuất nguồn gốc kèm mã ẩn 6 số chống giả**, đồng thời kết nối trực tiếp với doanh nghiệp thu mua.
 
 **Nguyên tắc pháp lý xuyên suốt trên giao diện & nghiệp vụ:**
-- AgriMentor thực hiện **Sơ kiểm Mức 1** (bảng kiểm 10 tiêu chí, tự động đối chiếu ngày cách ly PHI và danh mục vật tư) và **kết nối Kiểm định đối tác Mức 2** (gửi mẫu phòng thử nghiệm độc lập).
+- AgriMentor thực hiện **Sơ kiểm Mức 1** (bảng kiểm 14 tiêu chí, tự động đối chiếu ngày cách ly PHI và danh mục vật tư) và **kết nối Kiểm định đối tác Mức 2** (gửi mẫu phòng thử nghiệm độc lập).
 - Hệ thống **không tự cấp chứng nhận** VietGAP hay GLOBALG.A.P. thay cho tổ chức chứng nhận được công nhận (Mức 3).
 
 **Kiến trúc công nghệ:**
@@ -52,7 +52,7 @@ Thanh **Hành trình 4 việc hôm nay** hướng dẫn người dùng đi lần
    - Ghi chép phân bón, thuốc BVTV, giống, nước tưới, thu hoạch kèm **thời gian cách ly PHI** và **ảnh hiện trường**.
    - Tự động tính số ngày đã cách ly từ lần phun thuốc BVTV gần nhất; tự cảnh báo và đánh dấu nếu ghi nhận vật tư cấm/rủi ro; hỗ trợ xuất file CSV.
 3. **`3. Sơ kiểm & QR` (M5):**
-   - Bảng kiểm **10 tiêu chí Sơ kiểm Mức 1** (trong đó có 5 tiêu chí bắt buộc).
+   - Bảng kiểm **14 tiêu chí Sơ kiểm Mức 1** (trong đó có 5 tiêu chí bắt buộc — điểm liệt và 9 tiêu chí thực hành).
    - **Khóa an toàn 4 điều kiện (được kiểm tra lại ở cả server):** Chỉ cho phép sinh **mã QR động + mã ẩn 6 số** khi đạt đồng thời: ≥ 80% điểm tuân thủ, đạt đủ 5/5 tiêu chí bắt buộc, đủ ngày cách ly PHI, và không có nhật ký vi phạm vật tư cấm. Có nút test nhanh trường hợp phun thuốc chưa đủ ngày cách ly để quan sát hệ thống tự khóa QR.
    - Form gửi yêu cầu **Kiểm định đối tác Mức 2** (chọn đơn vị kiểm định, loại mẫu đất/nước/MRL).
 4. **`4. Chuyên gia` (M4):**
@@ -124,12 +124,12 @@ Truy cập ứng dụng tại `http://localhost:5173/`.
 
 ---
 
-## 4. Kết quả Final Test (Đo thực tế ngày 29/11/2026)
+## 4. Kết quả Final Test (Đo thực tế ngày 06/12/2026)
 
 | Hạng mục kiểm tra | Lệnh / Endpoint | Kết quả đo thực tế |
 | :--- | :--- | :--- |
-| Build Frontend Production | `npm run build` | **PASS** (3.03s, `index-K2pQ7zgD.js` 566.58 kB, `index-sEQiByrT.css` 46.44 kB) |
-| Kiểm thử tự động Backend | `node --test server/verify.test.js` | **PASS 6/6** (0 failed, 4030ms): kiểm tra khóa QR theo PHI/tiêu chí/thuốc cấm, PIN 6 số, AI guardrail, cầu nối 2 chiều M6, 2FA M7 |
+| Build Frontend Production | `npm run build` | **PASS** (`✓ built in 8.19s`) |
+| Kiểm thử tự động Backend | `node --test server/verify.test.js` | **PASS 8/8** (0 failed, 8869ms): kiểm tra khóa QR theo PHI/tiêu chí/thuốc cấm, PIN 6 số (> 5 lượt quét), AI guardrail & Jitsi, cầu nối 2 chiều M6, 2FA M7, cô lập đa hộ & hạn mức gói |
 | Backend API Live Health | `GET http://127.0.0.1:4000/api/health` | **PASS** (`{"ok":true,"db":"sqlite"}`) |
 | Backend Bootstrap Live | `GET http://127.0.0.1:4000/api/bootstrap` | **PASS** (`5` batches, `4` logs, `2` tickets, `5` farmListings, `3` demands, `1` offer) |
 | Kho tri thức RAG | `server/knowledgeBase.json` | **PASS** (`16` mục tri thức, UTF-8 không có BOM) |

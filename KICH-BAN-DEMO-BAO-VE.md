@@ -65,9 +65,9 @@ Tài liệu đối chiếu trực tiếp với báo cáo [Dự án CNNN Nhóm 2.
 ## 3. Bộ 8 Câu hỏi Phản biện Giảng viên hay hỏi & Gợi ý trả lời
 
 1. **Hỏi: Nền tảng có tự cấp chứng nhận VietGAP / GLOBALG.A.P. không? Cơ sở pháp lý ở đâu?**
-   - **Trả lời:** Không. Theo Luật Chất lượng sản phẩm hàng hóa và TCVN 11892-1:2017, chỉ tổ chức chứng nhận được công nhận mới có quyền cấp chứng nhận. AgriMentor chỉ thực hiện **Sơ kiểm Mức 1** dựa trên nhật ký + 10 tiêu chí rút gọn (để hộ nhỏ tự rà soát và giảm chi phí trước kiểm tra), sau đó điều phối hồ sơ gửi mẫu sang đơn vị kiểm định độc lập **Mức 2** và tổ chức chứng nhận **Mức 3**.
+   - **Trả lời:** Không. Theo Luật Chất lượng sản phẩm hàng hóa và TCVN 11892-1:2017, chỉ tổ chức chứng nhận được công nhận mới có quyền cấp chứng nhận. AgriMentor chỉ thực hiện **Sơ kiểm Mức 1** dựa trên nhật ký + 14 tiêu chí rút gọn (để hộ nhỏ tự rà soát và giảm chi phí trước kiểm tra), sau đó điều phối hồ sơ gửi mẫu sang đơn vị kiểm định độc lập **Mức 2** và tổ chức chứng nhận **Mức 3**.
 
-2. **Hỏi: Nếu nông dân tick bừa cả 10 tiêu chí Sơ kiểm để đạt 100% và xuất mã QR thì hệ thống xử lý thế nào?**
+2. **Hỏi: Nếu nông dân tick bừa cả 14 tiêu chí Sơ kiểm để đạt 100% và xuất mã QR thì hệ thống xử lý thế nào?**
    - **Trả lời:** Hiện hệ thống đã tách 5 tiêu chí bắt buộc làm **điểm liệt** (bỏ 1 tiêu chí là khóa QR dù điểm vẫn ≥ 80%), đồng thời đối chiếu chéo tự động với bảng `farming_logs` ở cả Frontend lẫn Server (`POST /api/batches`): nếu nhật ký có lần phun thuốc chưa đủ ngày **PHI** hoặc ghi vật tư nằm trong danh mục cấm, server chặn xuất QR ngay lập tức. Ngoài thực tế triển khai thí điểm còn kết hợp ảnh chụp kèm thời gian, cán bộ hiện trường và xét nghiệm ngẫu nhiên Mức 2 để chống gian lận.
 
 3. **Hỏi: Làm sao đảm bảo Trợ lý AI không bịa liều lượng thuốc BVTV gây hại mùa vụ?**

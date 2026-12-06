@@ -10,7 +10,7 @@
 - [x] **Tách 3 cổng truy cập** (`agrimentor-web/src/components/InteractivePortals.jsx`): Cổng Nông dân / HTX, Cổng Doanh nghiệp, Cổng Chuyên gia & Admin (passcode `2026`).
 - [x] **M1 (Trợ lý AI cơ bản)**: Khung chat gắn ngữ cảnh cây trồng, trích nguồn `TCVN 11892-1:2017`, cảnh báo thuốc BVTV, dòng disclaimer cố định và nút chuyển Chuyên gia thật.
 - [x] **M2 (Thư viện lộ trình)**: Seed data 3 nhóm cây (Cà chua/Dưa chuột, Rau ăn lá, Cây ăn quả) trong `agrimentor-web/src/data/mockData.js`.
-- [x] **M3 & M5 (Sơ kiểm Mức 1 + PHI)**: Chấm điểm theo đúng cơ cấu 5 tiêu chí liệt (60%) + 5 tiêu chí thực hành (40%), kiểm tra ngày cách ly PHI trước khi mở khóa mã QR.
+- [x] **M3 & M5 (Sơ kiểm Mức 1 + PHI)**: Chấm điểm theo đúng cơ cấu 14 tiêu chí (5 tiêu chí liệt 60% + 9 tiêu chí thực hành 40%), kiểm tra ngày cách ly PHI trước khi mở khóa mã QR.
 - [x] **M4 (Hàng đợi chuyên gia)**: Chuyển câu hỏi từ AI sang ticket có SLA 24h và chuyên gia trả lời trực tiếp.
 - [x] **M7 (Admin KPI)**: Bảng thống kê sau lớp passcode Admin.
 - [x] **Làm sạch thông tin**: Đã gỡ toàn bộ tên doanh nghiệp/SĐT bên thứ ba, thay bằng thông tin Nhóm 2 (UET-VNU).
@@ -68,7 +68,7 @@ Tham chiếu kiến trúc API đã phân tích từ VNCX (REA) và yêu cầu b�
 ## 4. Việc cần làm tiếp — Ưu tiên 3 (Trợ lý AI thật — tùy chọn nâng cao)
 
 - [x] Nạp kho tri thức chuẩn hóa (`TCVN 11892-1:2017`, `QCVN 03-MT`, `QCVN 08-MT`, `TCVN 12850:2019`, Nghị định `372/2026/NĐ-CP`, danh mục thuốc BVTV được phép) thành file JSON có cấu trúc tại `agrimentor-web/server/knowledgeBase.json`.
-- [x] Tạo dịch vụ RAG + Endpoint `POST /api/ai/chat` (`agrimentor-web/server/ragService.js`) gọi API LLM (`Gemini 3.8 Flash` khi cấu hình `GEMINI_API_KEY` trong `.env`, có fallback RAG nội bộ khi chưa gắn key):
+- [x] Tạo dịch vụ RAG + Endpoint `POST /api/ai/chat` (`agrimentor-web/server/ragService.js`) gọi API LLM (`gemini-3-flash-preview` và chuỗi fallback khi cấu hình `GEMINI_API_KEY` trong `.env`, có fallback RAG nội bộ khi chưa gắn key):
   - Chỉ trả lời từ đoạn tri thức truy xuất được (RAG) và bắt buộc ghi rõ nguồn trích dẫn.
   - Chặn khuyến cáo thuốc ngoài danh mục và tự động gắn cờ chuyển chuyên gia khi rủi ro cao.
   - Ghi log câu trả lời rủi ro vào bảng SQLite `ai_conversations` để chuyên gia/Admin rà soát ở `M7`.

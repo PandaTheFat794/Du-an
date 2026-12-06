@@ -20,7 +20,7 @@ Website gồm 2 phần chính:
 - `agrimentor-web/src/components/HeroPhoneMockup.jsx`: Mockup điện thoại cuộn được ngay trên Hero, cho phép xác thực **mã ẩn 6 số** (`839201`).
 - `agrimentor-web/src/components/LandingSections.jsx`: Landing Page 13 section (Trợ lý AI, 3 nhóm cây thí điểm, Live Stats, Hành trình 4 bước, Nghị định 372/2026/NĐ-CP, Bảng giá, FAQ, Form tư vấn).
 - `agrimentor-web/src/components/InteractivePortals.jsx`: 3 cổng tương tác (**Cổng Nông dân**, **Cổng Doanh nghiệp**, **Cổng Chuyên gia & Admin**).
-- `agrimentor-web/src/data/mockData.js`: Dữ liệu mẫu 3 nhóm cây trồng, 10 tiêu chí Sơ kiểm Mức 1, lô QR và ticket chuyên gia.
+- `agrimentor-web/src/data/mockData.js`: Dữ liệu mẫu 3 nhóm cây trồng, 14 tiêu chí Sơ kiểm Mức 1, lô QR và ticket chuyên gia.
 
 ---
 

@@ -652,7 +652,7 @@ export default function ExpertAdminPortal({
                       {req.farmName} → {req.partnerName}
                     </div>
                     <div className="text-slate-500">
-                      Mẫu: {req.sampleTypes.join(', ')}
+                      Mẫu: {(req.sampleTypes || []).join(', ')}
                     </div>
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {['Đang lấy mẫu', 'Đạt chuẩn MRL', 'Chưa đạt MRL'].map((st) => (
@@ -713,22 +713,24 @@ export default function ExpertAdminPortal({
                         <div className="flex gap-1.5">
                           <button
                             type="button"
+                            disabled={log.status === 'Đã ẩn & Chuyển chuyên gia'}
                             onClick={() =>
                               onUpdateAiSafetyLog(
                                 log.id,
                                 'Đã ẩn & Chuyển chuyên gia'
                               )
                             }
-                            className="rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700"
+                            className="rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
                           >
-                            Ẩn & Chuyển chuyên gia
+                            Ẩn &amp; Chuyển chuyên gia
                           </button>
                           <button
                             type="button"
+                            disabled={log.status === 'Đã rà soát'}
                             onClick={() =>
                               onUpdateAiSafetyLog(log.id, 'Đã rà soát')
                             }
-                            className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700"
+                            className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             Đã rà soát
                           </button>

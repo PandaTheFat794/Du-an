@@ -13,10 +13,9 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { BANNED_OR_RISKY_KEYWORDS, PILOT_CROPS, AI_BASIC_DAILY_LIMIT } from '../data/mockData';
+import { BANNED_OR_RISKY_KEYWORDS, PILOT_CROPS } from '../data/mockData';
 import {
   calculateDaysBetween,
-  compressImageFile,
   detectRiskyMaterial,
   getLatestSprayPhiStatus,
 } from '../utils/demoStore';
@@ -40,26 +39,20 @@ export default function FloatingChatbot({
   farmProfile,
   logs = [],
   onAskAi,
-  onOpenPricing,
-  onLogAiSafety,
   onEscalateToExpert,
   onOpenExpertTab,
   chatMessages = [],
   setChatMessages,
 }) {
   const [chatInput, setChatInput] = useState('');
-  const [chatImage, setChatImage] = useState(null);
   const [aiThinking, setAiThinking] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [notice, setNotice] = useState('');
   const [escalateNotice, setEscalateNotice] = useState('');
 
-  const chatFileRef = useRef(null);
   const chatEndRef = useRef(null);
 
   const isLoggedIn = Boolean(currentUser);
-  const isProTier = isLoggedIn && !(currentUser?.role === 'farmer' && currentUser?.plan !== 'farmer_pro');
-  const [aiQuota, setAiQuota] = useState({ remaining: AI_BASIC_DAILY_LIMIT, dailyLimit: AI_BASIC_DAILY_LIMIT });
   const selectedCrop =
     PILOT_CROPS.find((c) => c.id === farmProfile?.cropId) || PILOT_CROPS[0];
   const cropAgeDays = calculateDaysBetween(farmProfile?.plantingDate);
@@ -143,35 +136,16 @@ export default function FloatingChatbot({
     }
   };
 
-  const handleChatImagePick = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const compressed = await compressImageFile(file);
-      setChatImage(compressed);
-    } catch {
-      setNotice('Không thể đọc ảnh đã chọn.');
-    }
-    e.target.value = '';
-  };
-
-  const sendQuestion = async (rawText, customImage = null) => {
+  const sendQuestion = async (rawText) => {
     const q = String(rawText || '').trim();
-    if ((!q && !customImage) || aiThinking) return;
+    if (!q || aiThinking) return;
 
-    const attachedImg = isLoggedIn ? customImage : null;
-    if (!isLoggedIn && customImage) {
-      setNotice('Vui lòng đăng nhập để dùng tính năng phân tích ảnh chuyên sâu.');
-      return;
-    }
-
-    const queryText = q || 'Nhờ kiểm tra triệu chứng lá cây qua ảnh đính kèm.';
+    const queryText = q;
     setMessages((prev) => [
       ...prev,
-      { role: 'user', text: queryText, imageDataUrl: attachedImg },
+      { role: 'user', text: queryText },
     ]);
     setChatInput('');
-    setChatImage(null);
     setNotice('');
     setAiThinking(true);
 
@@ -200,26 +174,6 @@ export default function FloatingChatbot({
           history: [],
           basicOnly: true,
         });
-        if (apiRes?.remaining !== null && apiRes?.remaining !== undefined) {
-          setAiQuota({
-            remaining: apiRes.remaining,
-            dailyLimit: apiRes.dailyLimit || AI_BASIC_DAILY_LIMIT,
-          });
-        }
-        if (apiRes?.limitReached) {
-          await waitMinThinking();
-          setMessages((prev) => [
-            ...prev,
-            {
-              role: 'ai',
-              text: apiRes.error,
-              source: 'Giới hạn gói Nông dân Cơ bản',
-              isRisky: false,
-              mode: 'basic-limit',
-            },
-          ]);
-          return;
-        }
         if (apiRes && apiRes.answer) {
           await waitMinThinking();
           setMessages((prev) => [
@@ -238,38 +192,18 @@ export default function FloatingChatbot({
 
       // Fallback offline when backend is unreachable
       const riskyKeyword = detectRiskyMaterial(queryText, BANNED_OR_RISKY_KEYWORDS);
-      const lower = queryText.toLowerCase();
       let aiText = '';
-      let source = `${farmProfile?.targetStandard || 'VietGAP'} · ${currentStage.stage.split(':')[0]}`;
-      let riskLevel = 'Thấp';
+      let source = 'AgriMentor · Hỏi đáp Cơ bản';
       let isRisky = false;
-      let mode = isLoggedIn ? 'rag-local' : 'basic-guest';
+      const mode = riskyKeyword ? 'safety-guardrail' : 'basic-guest';
 
       if (riskyKeyword) {
         aiText = `Bạn tuyệt đối không dùng "${riskyKeyword}" cho vườn đang canh tác theo chuẩn VietGAP/GAP. Hoạt chất này nằm trong nhóm cấm hoặc ngoài danh mục được phép, nếu phun sẽ làm rớt kiểm định dư lượng MRL và khóa mã QR lô hàng.\n\nBạn chuyển sang dùng bẫy dính vàng hoặc chế phẩm sinh học trong danh mục (Bt, nấm xanh Metarhizium hoặc dầu Neem).`;
         source = 'TCVN 11892-1:2026 · Mục 4.6 (Chặn vật tư cấm)';
-        riskLevel = 'Cao';
-        isRisky = true;
-      } else if (!isLoggedIn) {
-        aiText =
-          'Ở chế độ Cơ bản, tôi hỗ trợ giải đáp nhanh về tiêu chuẩn VietGAP, thời gian cách ly PHI và kiểm tra vật tư cấm. Hãy đăng nhập để mở khóa tư vấn chuyên sâu theo từng giai đoạn cây trồng, phân tích ảnh lá cây và kết nối Chuyên gia thật.';
-        source = 'AgriMentor · Chế độ Cơ bản';
-      } else if (
-        lower.includes('thuốc') ||
-        lower.includes('liều') ||
-        lower.includes('sâu') ||
-        lower.includes('bệnh') ||
-        attachedImg
-      ) {
-        const phiNote = phiStatus.hasSpray
-          ? `Theo nhật ký, lần phun gần nhất đã cách đây ${phiStatus.daysSinceLastSpray} ngày (cần tối thiểu ${phiStatus.requiredPhi} ngày cách ly).`
-          : 'Vườn chưa ghi nhận lần phun thuốc BVTV nào gần đây nên thuận lợi cho xử lý sinh học.';
-        aiText = `Với ${selectedCrop.name} ở giai đoạn ${cropAgeDays} ngày tuổi, bạn ưu tiên làm theo 2 bước sau:\n1. Tỉa bỏ lá già, lá nhiễm nặng mang ra khỏi luống và treo bẫy dính vàng.\n2. Nếu cần phun, chỉ dùng chế phẩm sinh học (Bt, Abamectin hoặc dầu Neem) với thời gian cách ly PHI 5–7 ngày. ${phiNote}`;
-        source = 'TCVN 11892-1:2026 · Mục 4.6 & 4.6.5';
-        riskLevel = 'Trung bình';
         isRisky = true;
       } else {
-        aiText = `Việc cần ưu tiên trong tuần này (${currentStage.stage}): ${currentStage.action}\n\nĐiểm quan trọng cần giữ chuẩn: ${currentStage.rule}`;
+        aiText =
+          'Ở chế độ Cơ bản, tôi hỗ trợ giải đáp nhanh về tiêu chuẩn VietGAP 2026, thời gian cách ly PHI và kiểm tra vật tư cấm. Hãy mở mục Tư vấn chuyên sâu (M1/M4) để được tư vấn theo tuổi cây, phân tích ảnh lá bệnh và kết nối Chuyên gia thật.';
       }
 
       await waitMinThinking();
@@ -277,16 +211,6 @@ export default function FloatingChatbot({
         ...prev,
         { role: 'ai', text: cleanExpertDisplay(aiText), source, isRisky, mode },
       ]);
-
-      if (isLoggedIn && riskLevel !== 'Thấp' && onLogAiSafety) {
-        onLogAiSafety({
-          crop: selectedCrop.name,
-          question: queryText,
-          aiResponse: aiText,
-          riskLevel,
-          source,
-        });
-      }
     } finally {
       setAiThinking(false);
     }
@@ -294,7 +218,7 @@ export default function FloatingChatbot({
 
   const handleSendChat = async (e) => {
     e.preventDefault();
-    await sendQuestion(chatInput, chatImage);
+    await sendQuestion(chatInput);
   };
 
   const handleEscalate = () => {
@@ -315,18 +239,12 @@ export default function FloatingChatbot({
     setEscalateNotice('Đã chuyển câu hỏi tới Chuyên gia thật (phản hồi trong 24h).');
   };
 
-  const quickQuestions = isLoggedIn
-    ? [
-        'Tuần này cần làm gì?',
-        'Lá cà chua có đốm nâu, xử lý sinh học thế nào?',
-        'Còn bao nhiêu ngày nữa đủ cách ly PHI?',
-        'Có phun được Chlorpyrifos không?',
-      ]
-    : [
-        'VietGAP là gì?',
-        'Thời gian cách ly PHI là gì?',
-        'Có phun được Chlorpyrifos không?',
-      ];
+  const quickQuestions = [
+    'VietGAP 2026 là gì?',
+    'Thời gian cách ly PHI là gì?',
+    'Chế phẩm sinh học Bt cách ly mấy ngày?',
+    'Có phun được Chlorpyrifos không?',
+  ];
 
   const getModeLabel = (mode) => {
     if (mode === 'gemini-rag') return { label: 'Chuyên gia số RAG', cls: 'bg-emerald-100 text-emerald-800' };
@@ -488,16 +406,12 @@ export default function FloatingChatbot({
 
               {aiThinking && (
                 <div className="inline-flex items-center gap-2 rounded-2xl border border-emerald-100 bg-emerald-50/70 px-3 py-2 text-xs font-medium text-emerald-900">
-                  <span className="inline-flex items-center gap-1">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#1B873F] animate-bounce" style={{ animationDelay: '0ms' }} />
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#1B873F] animate-bounce" style={{ animationDelay: '150ms' }} />
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#1B873F] animate-bounce" style={{ animationDelay: '300ms' }} />
+                  <span className="inline-flex items-center gap-1" aria-hidden="true">
+                    <span className="typing-dot h-1.5 w-1.5 rounded-full bg-[#1B873F]" style={{ animationDelay: '0ms' }} />
+                    <span className="typing-dot h-1.5 w-1.5 rounded-full bg-[#1B873F]" style={{ animationDelay: '160ms' }} />
+                    <span className="typing-dot h-1.5 w-1.5 rounded-full bg-[#1B873F]" style={{ animationDelay: '320ms' }} />
                   </span>
-                  <span>
-                    {isLoggedIn
-                      ? 'Đang phân tích chuyên sâu & tra cứu...'
-                      : 'Đang tra cứu thông tin cơ bản...'}
-                  </span>
+                  <span>Đang tra cứu thông tin cơ bản...</span>
                 </div>
               )}
               <div ref={chatEndRef} />
@@ -505,27 +419,6 @@ export default function FloatingChatbot({
 
             {/* Footer Input */}
             <div className="border-t border-slate-100 bg-white p-3 space-y-2">
-              {chatImage && (
-                <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-1.5 text-xs">
-                  <img
-                    src={chatImage}
-                    alt="Xem trước"
-                    className="h-9 w-9 rounded-lg object-cover"
-                  />
-                  <span className="text-emerald-900 font-medium flex-1 truncate">
-                    Đã đính kèm ảnh cây trồng
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setChatImage(null)}
-                    className="rounded-lg p-1 text-slate-500 hover:bg-white"
-                    aria-label="Xóa ảnh"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              )}
-
               <div className="flex flex-wrap gap-1">
                 {quickQuestions.map((qText) => (
                   <button
@@ -545,13 +438,6 @@ export default function FloatingChatbot({
               </div>
 
               <form onSubmit={handleSendChat} className="flex items-center gap-1.5">
-                <input
-                  ref={chatFileRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleChatImagePick}
-                  className="hidden"
-                />
                 <button
                   type="button"
                   onClick={() => {
@@ -562,17 +448,11 @@ export default function FloatingChatbot({
                     );
                   }}
                   title="Phân tích ảnh chỉ có trong Tư vấn chuyên sâu"
-                  aria-label="Tải ảnh cây trồng"
-                  className={`relative rounded-xl border p-2 transition ${
-                    isLoggedIn
-                      ? 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                      : 'border-slate-200 bg-slate-50 text-slate-400 hover:text-amber-700'
-                  }`}
+                  aria-label="Phân tích ảnh trong Tư vấn chuyên sâu"
+                  className="relative rounded-xl border border-slate-200 bg-slate-50 p-2 text-slate-400 hover:text-amber-700 transition"
                 >
                   <ImagePlus className="h-4 w-4" />
-                  {!isLoggedIn && (
-                    <Lock className="h-2.5 w-2.5 absolute -top-1 -right-1 text-amber-600 bg-white rounded-full" />
-                  )}
+                  <Lock className="h-2.5 w-2.5 absolute -top-1 -right-1 text-amber-600 bg-white rounded-full" />
                 </button>
                 <button
                   type="button"

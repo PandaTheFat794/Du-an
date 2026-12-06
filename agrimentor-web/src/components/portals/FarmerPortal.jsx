@@ -142,6 +142,16 @@ export default function FarmerPortal({
   const [selectedLogFarmId, setSelectedLogFarmId] = useState(
     farmProfile.id || savedFarmProfiles[0]?.id || ''
   );
+  useEffect(() => {
+    if (farmProfile?.id) {
+      setSelectedLogFarmId(farmProfile.id);
+    } else if (
+      savedFarmProfiles.length > 0 &&
+      !savedFarmProfiles.some((p) => p.id === selectedLogFarmId)
+    ) {
+      setSelectedLogFarmId(savedFarmProfiles[0].id);
+    }
+  }, [farmProfile?.id, savedFarmProfiles]);
   const [showCalendar, setShowCalendar] = useState(false);
   const clock = useRealtimeClock(subTab === 'ai');
   const chatFileRef = useRef(null);
@@ -243,7 +253,7 @@ export default function FarmerPortal({
     partnerId: INSPECTION_PARTNERS[0].id,
     sampleTypes: ['Nông sản (dư lượng MRL)'],
     expectedDate: getOffsetIsoDate(-3),
-    batchCode: batches[0]?.code || 'AM-TOM-2026-089',
+    batchCode: batches[0]?.code || 'AM-RICE-2026-089',
     sampleWeight: '2 kg',
     deliveryMethod: 'Gửi trực tiếp tới phòng Lab',
   });
@@ -381,7 +391,7 @@ export default function FarmerPortal({
       const isOffTopicLocal =
         !attachedImg &&
         (/(viết văn|tả mẹ|tả bố|tả cha|tả người|tả cảnh|làm thơ|kể chuyện|viết truyện|viết code|lập trình|python|javascript|giải toán|bóng đá|nấu ăn|tóm tắt phim|chơi game)/i.test(lower) ||
-          !/cây|trồng|vườn|ruộng|đất|nước|tưới|giống|cà chua|dưa|rau|cam|bưởi|lá|quả|phân|đạm|urê|npk|vôi|thuốc|bvtv|sâu|bệnh|nấm|đốm|bọ|rầy|phi|cách ly|mrl|gap|tcvn|qcvn|nhật ký|sơ kiểm|kiểm định|qr|mã lô|thu hoạch|chuyên gia|doanh nghiệp|tuần này|giai đoạn|phun|bón|mặn|ph|chào|cảm ơn/i.test(lower));
+          !/cây|trồng|vườn|ruộng|luống|đất|nước|tưới|giống|lúa|cà phê|sầu riêng|thanh long|hồ tiêu|tiêu|điều|cao su|chè|khoai lang|lá|rễ|hoa|quả|trái|phân|đạm|urê|npk|vôi|thuốc|bvtv|sâu|bệnh|nấm|đốm|bọ|rầy|rệp|sùng hà|đạo ôn|phi|cách ly|mrl|srp|awd|eudr|puc|phc|cadimi|vàng o|gap|tcvn|qcvn|nhật ký|sơ kiểm|kiểm định|qr|mã lô|thu hoạch|chuyên gia|doanh nghiệp|tuần này|giai đoạn|phun|bón|mặn|ph|chào|cảm ơn/i.test(lower));
 
       let aiText = '';
       let source = `${farmProfile.targetStandard} · ${currentStage.stage.split(':')[0]}`;
@@ -618,6 +628,7 @@ export default function FarmerPortal({
 
   const handleSimulateRecentSpray = () => {
     onAddLog({
+      farmId: selectedLogFarmId || farmProfile.id || null,
       date: getOffsetIsoDate(0),
       type: 'pesticide',
       material: 'Chế phẩm thử nghiệm (vừa phun hôm nay)',
@@ -761,6 +772,7 @@ export default function FarmerPortal({
       now.getMinutes()
     ).padStart(2, '0')}`;
     onAddLog({
+      farmId: selectedLogFarmId || farmProfile.id || null,
       date: today,
       type: preset.type,
       material: preset.material,
@@ -1511,10 +1523,10 @@ export default function FarmerPortal({
                 ))}
                 {aiThinking && (
                   <div className="inline-flex items-center gap-2.5 rounded-2xl border border-emerald-100 bg-emerald-50/70 px-3.5 py-2.5 text-xs font-medium text-emerald-900">
-                    <span className="inline-flex items-center gap-1">
-                      <span className="h-2 w-2 rounded-full bg-[#1B873F] animate-bounce" style={{ animationDelay: '0ms' }} />
-                      <span className="h-2 w-2 rounded-full bg-[#1B873F] animate-bounce" style={{ animationDelay: '150ms' }} />
-                      <span className="h-2 w-2 rounded-full bg-[#1B873F] animate-bounce" style={{ animationDelay: '300ms' }} />
+                    <span className="inline-flex items-center gap-1" aria-hidden="true">
+                      <span className="typing-dot h-2 w-2 rounded-full bg-[#1B873F]" style={{ animationDelay: '0ms' }} />
+                      <span className="typing-dot h-2 w-2 rounded-full bg-[#1B873F]" style={{ animationDelay: '160ms' }} />
+                      <span className="typing-dot h-2 w-2 rounded-full bg-[#1B873F]" style={{ animationDelay: '320ms' }} />
                     </span>
                     <span>Chuyên gia số đang phân tích & tra cứu tiêu chuẩn...</span>
                   </div>
@@ -2343,7 +2355,8 @@ export default function FarmerPortal({
                           type="button"
                           onClick={() => {
                             setEditingLogId(null);
-                            setLogForm({
+                            setLogForm((prev) => ({
+                              ...prev,
                               date: getOffsetIsoDate(0),
                               type: item.type,
                               material: item.material,
@@ -2353,7 +2366,15 @@ export default function FarmerPortal({
                               dosage: '',
                               method: '',
                               waterSource: '',
-                            });
+                              pestTarget: '',
+                              harvestYield: '',
+                              harvestLot: '',
+                              riceSeedKg: '',
+                              awdWaterCm: '',
+                              flowerOrBagDate: '',
+                              eudrPolygon: '',
+                              tappingMode: 'D3',
+                            }));
                           }}
                           className="rounded-lg p-1.5 text-slate-400 hover:bg-emerald-50 hover:text-[#1B873F]"
                           title="Sao chép vào biểu mẫu"
@@ -2367,7 +2388,8 @@ export default function FarmerPortal({
                             onClick={() => {
                               setEditingLogId(item.id);
                               setLogEditError('');
-                              setLogForm({
+                              setLogForm((prev) => ({
+                                ...prev,
                                 date: item.date,
                                 type: item.type,
                                 material: item.material,
@@ -2377,7 +2399,15 @@ export default function FarmerPortal({
                                 dosage: '',
                                 method: '',
                                 waterSource: '',
-                              });
+                                pestTarget: '',
+                                harvestYield: '',
+                                harvestLot: '',
+                                riceSeedKg: '',
+                                awdWaterCm: '',
+                                flowerOrBagDate: '',
+                                eudrPolygon: '',
+                                tappingMode: 'D3',
+                              }));
                             }}
                             className="rounded-lg p-1.5 text-slate-400 hover:bg-sky-50 hover:text-sky-700"
                             title="Sửa (trong 24h)"
@@ -2454,17 +2484,18 @@ export default function FarmerPortal({
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-600 mb-1">
-                    Địa bàn thí điểm
+                    Vùng / Địa bàn canh tác
                   </label>
                   <select
-                    value={farmProfile.region}
+                    value={farmProfile.region || FARM_REGION_OPTIONS[0]}
                     onChange={(e) =>
                       setFarmProfile((p) => ({ ...p, region: e.target.value }))
                     }
                     className="w-full rounded-xl border border-slate-200 px-3 py-2"
                   >
-                    <option value="Địa bàn thí điểm 1">Địa bàn thí điểm 1</option>
-                    <option value="Địa bàn thí điểm 2">Địa bàn thí điểm 2</option>
+                    {Array.from(new Set([...FARM_REGION_OPTIONS, farmProfile.region].filter(Boolean))).map((reg) => (
+                      <option key={reg} value={reg}>{reg}</option>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -2644,7 +2675,7 @@ export default function FarmerPortal({
                 <QrCode className="h-5 w-5 text-emerald-600" />
                 <span>Xuất mã QR truy xuất lô hàng</span>
               </h2>
-              {compliance.qrUnlocked ? (
+              {compliance.qrUnlocked && activeQrBatch ? (
                 <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4 text-center space-y-3">
                   <div className="inline-block rounded-xl bg-white p-2.5 shadow-sm">
                     <QRCodeSVG

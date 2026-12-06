@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Building2,
   Filter,
@@ -65,6 +65,15 @@ export default function EnterprisePortal({
     message: '',
   });
   const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    if (!inspectFarmModal) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setInspectFarmModal(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [inspectFarmModal]);
 
   const defaultCompanyName =
     currentUser?.organization || currentUser?.fullName || 'Doanh nghiệp thu mua đối tác';
@@ -408,15 +417,24 @@ export default function EnterprisePortal({
       )}
 
       {inspectFarmModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl space-y-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Chi tiết Hồ sơ Sơ kiểm ${inspectFarmModal.farmName}`}
+          onClick={() => setInspectFarmModal(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl space-y-4"
+          >
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
                   Chi tiết Hồ sơ Sơ kiểm — {inspectFarmModal.farmName}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  {inspectFarmModal.cropName} · Điểm Sơ kiểm Mức 1: <strong className="text-emerald-700">{inspectFarmModal.complianceScore}%</strong>
+                  {inspectFarmModal.cropName} · Điểm Sơ kiểm Mức 1: <strong className="text-emerald-700 tabular-nums">{inspectFarmModal.complianceScore}%</strong>
                 </p>
               </div>
               <button
@@ -436,11 +454,16 @@ export default function EnterprisePortal({
                   <li>Nhật ký canh tác điện tử M3 đầy đủ, có ảnh hiện trường</li>
                 </ul>
               </div>
-              {inspectFarmModal.complianceScore < 100 && (
+              {(inspectFarmModal.complianceScore < 100 ||
+                !String(inspectFarmModal.level2Status || '').includes('Đạt')) && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
-                  <p className="font-bold text-amber-900 mb-1">Phần còn thiếu ({100 - inspectFarmModal.complianceScore}%):</p>
+                  <p className="font-bold text-amber-900 mb-1">
+                    Hạng mục tiếp theo ({inspectFarmModal.complianceScore < 100 ? `còn ${100 - inspectFarmModal.complianceScore}%` : 'Mức 2'}):
+                  </p>
                   <p className="text-amber-800">
-                    Cần bổ sung biên bản xử lý bao bì thuốc BVTV sau thu hoạch và phiếu kiểm nghiệm Mức 2 ({inspectFarmModal.level2Status || 'Chờ lấy mẫu'}).
+                    {inspectFarmModal.complianceScore < 100
+                      ? `Bổ sung biên bản thực hành còn thiếu (${100 - inspectFarmModal.complianceScore}%) và theo dõi kết quả kiểm nghiệm Mức 2 (${inspectFarmModal.level2Status || 'Chờ lấy mẫu'}).`
+                      : `Hồ sơ Sơ kiểm Mức 1 đạt 100%; đang chờ hoàn tất kiểm định Mức 2 (${inspectFarmModal.level2Status || 'Chờ lấy mẫu'}).`}
                   </p>
                 </div>
               )}

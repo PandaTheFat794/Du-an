@@ -27,8 +27,16 @@ const sectionReveal = {
   transition: { duration: 0.38, ease: 'easeOut' },
 };
 
+const CROP_GROUPS = [
+  { id: 'all', label: 'Tất cả (9 cây)' },
+  { id: 'grain', label: 'Lương thực & Củ', ids: ['rice', 'sweetpotato'] },
+  { id: 'industrial', label: 'Cây công nghiệp', ids: ['coffee', 'pepper', 'cashew', 'rubber', 'tea'] },
+  { id: 'fruit', label: 'Cây ăn quả', ids: ['durian', 'dragonfruit'] },
+];
+
 export default function LandingSections({ onOpenPortal, onSubmitLead, currentUser, onSelectPlan }) {
   const [openFaq, setOpenFaq] = useState(null);
+  const [cropGroup, setCropGroup] = useState('all');
   const [liveScans, setLiveScans] = useState(1428);
   const [formSent, setFormSent] = useState(false);
   const [formSubmitting, setFormSubmitting] = useState(false);
@@ -57,7 +65,13 @@ export default function LandingSections({ onOpenPortal, onSubmitLead, currentUse
     email: '',
     note: '',
   });
-  const [cookieAccepted, setCookieAccepted] = useState(false);
+  const [cookieAccepted, setCookieAccepted] = useState(() => {
+    try {
+      return window.localStorage.getItem('agrimentor_cookie_accepted') === '1';
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -183,7 +197,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead, currentUse
               {[
                 'Chỉ tư vấn từ kho tri thức đã thẩm định (RAG)',
                 'Tự động kiểm tra thời gian cách ly (PHI) trước thu hoạch',
-                'Sơ kiểm Mức 1 (10 tiêu chí) & kết nối kiểm định Mức 2',
+                'Sơ kiểm Mức 1 (14 tiêu chí) & kết nối kiểm định Mức 2',
                 'Sẵn sàng Nghị định 372/2026/NĐ-CP & TCVN 12850:2019',
               ].map((item, idx) => (
                 <div key={idx} className="flex items-start gap-2">
@@ -254,7 +268,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead, currentUse
                   </div>
                   <div>
                     <div className="text-sm font-semibold text-[#132A1C]">Tư vấn nông học AgriMentor</div>
-                    <div className="text-[12px] text-[#1B873F]">Đang theo dõi: Cà chua · Ngày 42</div>
+                    <div className="text-[12px] text-[#1B873F]">Đang theo dõi: Cây lúa · Ngày 42</div>
                   </div>
                 </div>
                 <span className="rounded-md border border-[var(--hairline)] bg-[#EFF7F0] px-2.5 py-1 text-[11px] font-medium text-[#132A1C]">
@@ -263,11 +277,11 @@ export default function LandingSections({ onOpenPortal, onSubmitLead, currentUse
               </div>
               <div className="space-y-3 text-sm">
                 <div className="ml-auto max-w-[85%] rounded-xl rounded-tr-sm bg-[#1B873F] px-4 py-2.5 text-white">
-                  Cà chua nhà tôi đang ra quả, lá gốc có đốm nâu. Có phun thuốc hóa học được không?
+                  Lúa nhà tôi đang làm đòng, lá có vết đốm nâu. Có phun thuốc hóa học được không?
                 </div>
                 <div className="max-w-[92%] rounded-xl rounded-tl-sm border border-[var(--hairline)] bg-[#FCFEFC] p-3.5 text-[#132A1C] space-y-2">
                   <p className="leading-relaxed">
-                    Giai đoạn nuôi quả bạn không nên dùng thuốc hóa học phổ rộng. Hãy tỉa bỏ lá gốc bị bệnh, treo bẫy dính vàng và ưu tiên chế phẩm sinh học (Bt hoặc Abamectin) với thời gian cách ly PHI 5–7 ngày theo TCVN 11892-1:2017.
+                    Giai đoạn làm đòng bạn ưu tiên tưới ngập khô xen kẽ (AWD) giữ mực nước ổn định, thăm đồng kiểm tra vết bệnh và ưu tiên chế phẩm sinh học (Bt hoặc nấm đối kháng Trichoderma) với PHI 0–7 ngày theo TCVN 11892-1:2026 &amp; SRP.
                   </p>
                   <p className="text-xs text-[#4A6355] border-t border-[var(--hairline)] pt-2">
                     Lưu ý an toàn: Nếu đốm bệnh lan nhanh quá 10% luống, hãy bấm chuyển sang chuyên gia thật.
@@ -319,7 +333,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead, currentUse
         </div>
       </motion.section>
 
-      {/* 4. ỨNG DỤNG - 3 NHÓM CÂY TRỒNG THÍ ĐIỂM */}
+      {/* 4. ỨNG DỤNG - 09 NHÓM CÂY TRỒNG CHỦ LỰC */}
       <motion.section {...sectionReveal} className="bg-[#F4F8F5] py-16 lg:py-20 border-b border-[var(--hairline)]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -336,8 +350,34 @@ export default function LandingSections({ onOpenPortal, onSubmitLead, currentUse
             </button>
           </div>
 
-          <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
-            {PILOT_CROPS.map((crop) => (
+          <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Lọc nhóm cây trồng">
+            {CROP_GROUPS.map((grp) => {
+              const active = cropGroup === grp.id;
+              return (
+                <button
+                  key={grp.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setCropGroup(grp.id)}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                    active
+                      ? 'bg-[#1B873F] text-white'
+                      : 'border border-[var(--hairline)] bg-white text-[#2D4739] hover:border-[#1B873F]/40'
+                  }`}
+                >
+                  {grp.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-3">
+            {PILOT_CROPS.filter((crop) => {
+              if (cropGroup === 'all') return true;
+              const activeGroup = CROP_GROUPS.find((g) => g.id === cropGroup);
+              return activeGroup?.ids?.includes(crop.id);
+            }).map((crop) => (
               <div
                 key={crop.id}
                 className="hover-lift rounded-xl border border-[var(--hairline)] bg-white p-6"
@@ -397,7 +437,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead, currentUse
               { icon: QrCode, title: 'Mã QR động theo từng lô', desc: 'Mỗi lô thu hoạch gắn mã định danh riêng, chỉ mở khóa khi đủ ngày cách ly PHI và Sơ kiểm Mức 1 ≥ 80%.' },
               { icon: Lock, title: 'Mã ẩn 6 số lớp phủ cào', desc: 'Chống sao chép tuyệt đối: người mua cào lớp phủ nhập PIN 6 số để xác thực hàng chính hãng.' },
               { icon: Activity, title: 'Thống kê thời gian thực', desc: 'Theo dõi lượt quét QR theo khu vực, tỷ lệ hộ đạt chuẩn và cảnh báo bất thường tức thì.' },
-              { icon: FileCheck2, title: 'Sơ kiểm 3 mức giảm chi phí', desc: 'Mức 1 sơ kiểm tự động (10 tiêu chí), Mức 2 gửi mẫu phòng thử nghiệm đối tác, Mức 3 chứng nhận.' },
+              { icon: FileCheck2, title: 'Sơ kiểm 3 mức giảm chi phí', desc: 'Mức 1 sơ kiểm tự động (14 tiêu chí), Mức 2 gửi mẫu phòng thử nghiệm đối tác, Mức 3 chứng nhận.' },
               { icon: Users, title: 'Chuyển tiếp chuyên gia SLA 24h', desc: 'Mạng lưới ≥ 20 chuyên gia 5 lĩnh vực tiếp nhận câu hỏi khó từ AI và đặt lịch tư vấn video.' },
               { icon: Building2, title: 'Kết nối Doanh nghiệp & Chuyên gia', desc: 'Chuyên gia thẩm định, đề xuất vùng trồng khớp nhu cầu; Doanh nghiệp lọc lô đạt chuẩn, yêu cầu Mức 2 và theo dõi hợp đồng thu mua.' },
             ].map((feat, i) => {
@@ -531,18 +571,18 @@ export default function LandingSections({ onOpenPortal, onSubmitLead, currentUse
               {[
                 {
                   badge: 'Tăng ≥ 15% thu nhập',
-                  title: 'Nhóm hộ Cà chua VietGAP (Địa bàn thí điểm 1)',
-                  desc: 'Nhờ kiểm soát chặt thời gian cách ly PHI trên app, 100% lô hàng đạt kiểm định MRL và kết nối trực tiếp với doanh nghiệp thu mua.',
+                  title: 'HTX Lúa phát thải thấp SRP · VietGAP (Địa bàn thí điểm 1)',
+                  desc: 'Gieo sạ dưới 70 kg/ha, tưới AWD và kiểm soát chặt thời gian cách ly PHI giúp 100% lô đạt kiểm định MRL và ký bao tiêu trực tiếp.',
                 },
                 {
-                  badge: 'Giảm chi phí khảo sát DN',
-                  title: 'Tổ hợp tác Rau ăn lá (Địa bàn thí điểm 2)',
-                  desc: 'Doanh nghiệp nhận đề xuất vùng trồng từ chuyên gia, xem nhật ký tuần và điểm Sơ kiểm Mức 1 (88%) trước khi ký kết thu mua.',
+                  badge: 'Đáp ứng EUDR xuất khẩu',
+                  title: 'Tổ hợp tác Cà phê Robusta 4C (Tây Nguyên)',
+                  desc: 'Định vị Polygon GPS vùng trồng, minh bạch nhật ký chăm sóc và điểm Sơ kiểm Mức 1 (88%) trước khi doanh nghiệp thu mua.',
                 },
                 {
                   badge: '0 ca hàng giả đội lốt',
-                  title: 'Vùng cây ăn quả chủ lực (Cam / Bưởi)',
-                  desc: 'Áp dụng tem QR động kèm mã ẩn 6 số cho từng thùng xuất, loại bỏ tình trạng tráo hàng ngoài vùng trồng thí điểm.',
+                  title: 'Vùng Sầu riêng PUC / PHC & GLOBALG.A.P.',
+                  desc: 'Áp dụng tem QR động kèm mã ẩn 6 số cho từng thùng xuất khẩu, gắn mã vùng trồng PUC và kiểm soát Cadimi / chất vàng O.',
                 },
               ].map((c, i) => (
                 <div key={i} className="hover-lift rounded-xl border border-[var(--hairline)] bg-white p-6">
@@ -562,9 +602,6 @@ export default function LandingSections({ onOpenPortal, onSubmitLead, currentUse
       <motion.section id="bang-gia" {...sectionReveal} className="bg-[#E9F3EC] py-16 border-b border-[var(--hairline)]">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-10">
-            <span className="inline-block rounded-full bg-[#1B873F]/10 px-3 py-1 text-xs font-bold text-[#1B873F] mb-3">
-              Minh bạch chi phí · Chiết khấu thật khi sử dụng
-            </span>
             <h2 className="font-editorial text-3xl font-bold text-[#132A1C] sm:text-4xl">
               3 gói dịch vụ — chiết khấu thật khi sử dụng
             </h2>
@@ -897,7 +934,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead, currentUse
           <div>
             <div className="text-sm font-semibold text-[#F5FBF6] mb-3">Tiêu chuẩn áp dụng</div>
             <ul className="space-y-2 text-xs">
-              <li>VietGAP (TCVN 11892-1:2017)</li>
+              <li>VietGAP (TCVN 11892-1:2026)</li>
               <li>GLOBALG.A.P. & ASEAN GAP</li>
               <li>Nghị định 372/2026/NĐ-CP</li>
               <li>TCVN 12850:2019</li>
@@ -920,7 +957,14 @@ export default function LandingSections({ onOpenPortal, onSubmitLead, currentUse
           </p>
           <div className="mt-2.5 flex gap-2">
             <button
-              onClick={() => setCookieAccepted(true)}
+              onClick={() => {
+                setCookieAccepted(true);
+                try {
+                  window.localStorage.setItem('agrimentor_cookie_accepted', '1');
+                } catch {
+                  // Bỏ qua nếu localStorage bị chặn
+                }
+              }}
               className="rounded-lg bg-[#1B873F] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#156B32]"
             >
               Cho phép cookie

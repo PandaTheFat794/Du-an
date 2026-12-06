@@ -390,7 +390,7 @@ export async function askAgriMentorAi({
     const topDoc = docs[0] || KNOWLEDGE_BASE[0];
     return {
       answer: sanitizeExpertText(
-        `${topDoc.content}\n\nLưu ý: Bạn đang dùng trợ lý ở chế độ Cơ bản. Hãy đăng nhập để mở khóa tư vấn chuyên sâu theo tuổi cây, kiểm tra ngày cách ly PHI từ nhật ký thật, phân tích ảnh sâu bệnh và kết nối Chuyên gia thật.`
+        `${topDoc.content}\n\nLưu ý: Bong bóng chat nhanh chỉ trả lời kiến thức cơ bản. Để được tư vấn chuyên sâu theo tuổi cây, kiểm tra ngày cách ly PHI từ nhật ký thật, phân tích ảnh sâu bệnh và kết nối Chuyên gia thật, bạn hãy đăng nhập và mở mục Tư vấn chuyên sâu (M1/M4).`
       ),
       source: `${topDoc.source} · Chế độ Cơ bản`,
       riskLevel: 'Thấp',

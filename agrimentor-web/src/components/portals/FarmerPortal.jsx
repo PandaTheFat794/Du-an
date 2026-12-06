@@ -1119,7 +1119,7 @@ export default function FarmerPortal({
                           setTimeout(() => setProfileSaveNotice(''), 3000);
                         }
                       }}
-                      className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-bold text-[#132A1C] focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20"
+                      className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-bold text-[#132A1C] focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                     >
                       {savedFarmProfiles.map((p, idx) => {
                         const cropObj = PILOT_CROPS.find((c) => c.id === p.cropId);
@@ -1149,7 +1149,7 @@ export default function FarmerPortal({
                           targetStandard: prev.targetStandard || TARGET_STANDARD_OPTIONS[0],
                         }));
                       }}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-emerald-900 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-emerald-900 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                     >
                       {PILOT_CROPS.map((c) => (
                         <option key={c.id} value={c.id}>{c.name}</option>
@@ -1169,7 +1169,7 @@ export default function FarmerPortal({
                       onChange={(e) =>
                         setFarmProfile((prev) => ({ ...prev, exportStandard: e.target.value }))
                       }
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                     >
                       {(selectedCrop.exportStandards || []).map((std) => (
                         <option key={std} value={std}>{std}</option>
@@ -1190,7 +1190,7 @@ export default function FarmerPortal({
                       onChange={(e) =>
                         setFarmProfile((prev) => ({ ...prev, targetStandard: e.target.value }))
                       }
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                     >
                       {TARGET_STANDARD_OPTIONS.map((std) => (
                         <option key={std} value={std}>{std}</option>
@@ -1208,7 +1208,7 @@ export default function FarmerPortal({
                       onChange={(e) =>
                         setFarmProfile((prev) => ({ ...prev, region: e.target.value }))
                       }
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                     >
                       {FARM_REGION_OPTIONS.map((reg) => (
                         <option key={reg} value={reg}>{reg}</option>
@@ -1225,7 +1225,7 @@ export default function FarmerPortal({
                       onChange={(e) =>
                         setFarmProfile((prev) => ({ ...prev, terrain: e.target.value }))
                       }
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                     >
                       {FARM_TERRAIN_OPTIONS.map((t) => (
                         <option key={t.value} value={t.value}>{t.value}</option>
@@ -1243,7 +1243,7 @@ export default function FarmerPortal({
                       onChange={(e) =>
                         setFarmProfile((prev) => ({ ...prev, capitalBudget: e.target.value }))
                       }
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                     >
                       {FARM_CAPITAL_OPTIONS.map((cap) => (
                         <option key={cap.value} value={cap.value}>{cap.value}</option>
@@ -1265,7 +1265,7 @@ export default function FarmerPortal({
                           areaHa: Number(e.target.value) || 0.5,
                         }))
                       }
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                     />
                   </div>
 
@@ -1285,7 +1285,7 @@ export default function FarmerPortal({
                           plantingDate: e.target.value,
                         }));
                       }}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                     />
                   </div>
 
@@ -1303,7 +1303,7 @@ export default function FarmerPortal({
                         }))
                       }
                       placeholder="Vd: VN-HN-0124-001"
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                     />
                   </div>
 
@@ -1321,7 +1321,7 @@ export default function FarmerPortal({
                         }))
                       }
                       placeholder="Vd: Vườn Lúa SRP — ĐBSH Lô A1"
-                      className={`w-full rounded-xl border px-3 py-2 text-sm font-semibold text-slate-800 focus:ring-2 ${
+                      className={`w-full rounded-xl border px-3 py-2 text-sm font-semibold text-slate-800 focus:ring-2 focus:outline-none ${
                         isDuplicateProfileName
                           ? 'border-amber-400 bg-amber-50/40 focus:border-amber-500 focus:ring-amber-300/30'
                           : 'border-slate-200 focus:border-[#1B873F] focus:ring-[#1B873F]/20'
@@ -1613,7 +1613,7 @@ export default function FarmerPortal({
                       ? 'Đang nghe giọng nói tiếng Việt...'
                       : 'Hỏi về phân bón, thuốc BVTV, cách ly PHI...'
                   }
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -1888,7 +1888,7 @@ export default function FarmerPortal({
                     }));
                   }}
                   placeholder="Vd: Chế phẩm Bt, NPK vi sinh, Giống F1..."
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                 />
               </div>
 
@@ -2153,7 +2153,7 @@ export default function FarmerPortal({
                     setLogForm((prev) => ({ ...prev, note: e.target.value }))
                   }
                   placeholder="Ghi chú khu vực luống, thời tiết..."
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                 />
               </div>
 
@@ -2259,7 +2259,7 @@ export default function FarmerPortal({
                     value={logSearch}
                     onChange={(e) => setLogSearch(e.target.value)}
                     placeholder="Tìm vật tư, ghi chú..."
-                    className="w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 py-1.5 text-xs focus:border-[#1B873F]"
+                    className="w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 py-1.5 text-xs focus:border-[#1B873F] focus:outline-none"
                   />
                 </div>
                 <select

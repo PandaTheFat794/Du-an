@@ -325,7 +325,7 @@ export default function ExpertAdminPortal({
                         }
                         placeholder="Lời khuyên kỹ thuật chuẩn GAP cho nông dân..."
                         aria-label={`Phản hồi câu hỏi ${t.id}`}
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                       />
                       <button
                         type="submit"

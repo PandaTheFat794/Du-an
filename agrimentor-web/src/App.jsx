@@ -1316,65 +1316,53 @@ export default function App() {
       ).length
     : 0;
 
-  useEffect(() => {
-    const isLanding = activeView === 'landing';
-    document.querySelectorAll('[data-taste-css]').forEach((el) => {
-      el.disabled = !isLanding;
-    });
-    document.documentElement.dataset.view = activeView;
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [activeView, traceBatchCode]);
-
   const viewKey = activeView === 'trace' ? `trace-${traceBatchCode}` : activeView;
 
   return (
     <MotionConfig reducedMotion="user">
-      {activeView === 'landing' ? (
-        <LandingSections
-          onOpenPortal={navigateToView}
-          onSubmitLead={handleSubmitLead}
+      <div className="min-h-screen flex flex-col bg-[#FCFEFC] text-[#132A1C]">
+        <Navbar
+          activeView={activeView}
           currentUser={currentUser}
-          onSelectPlan={handleSelectPlan}
+          onNavigate={navigateToView}
           onOpenAuth={openAuthView}
           onLogout={() => handleLogout()}
           onOpenSampleTrace={() => openTracePage(batches[0]?.code || 'AM-RICE-2026-089')}
+          unreadNotificationCount={unreadNotificationCount}
+          onOpenNotifications={() => setIsNotificationOpen(true)}
         />
-      ) : (
-        <div className="min-h-screen flex flex-col bg-[#FCFEFC] text-[#132A1C]">
-          <Navbar
-            activeView={activeView}
-            currentUser={currentUser}
-            onNavigate={navigateToView}
-            onOpenAuth={openAuthView}
-            onLogout={() => handleLogout()}
-            onOpenSampleTrace={() => openTracePage(batches[0]?.code || 'AM-RICE-2026-089')}
-            unreadNotificationCount={unreadNotificationCount}
-            onOpenNotifications={() => setIsNotificationOpen(true)}
-          />
-          <AnimatePresence>
-            {toastMessage && (
-              <motion.div
-                role="status"
-                initial={{ opacity: 0, y: -16, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -12, scale: 0.96 }}
-                transition={{ duration: 0.2, ease: 'easeOut' }}
-                className="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 rounded-full border border-emerald-200 bg-[#132A1C] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-xl"
+        <AnimatePresence>
+          {toastMessage && (
+            <motion.div
+              role="status"
+              initial={{ opacity: 0, y: -16, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -12, scale: 0.96 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+              className="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 rounded-full border border-emerald-200 bg-[#132A1C] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-xl"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+              <span>{toastMessage}</span>
+              <button
+                type="button"
+                onClick={() => setToastMessage('')}
+                aria-label="Đóng thông báo"
+                className="rounded-full p-0.5 text-white/75 hover:bg-white/15 hover:text-white"
               >
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                <span>{toastMessage}</span>
-                <button
-                  type="button"
-                  onClick={() => setToastMessage('')}
-                  aria-label="Đóng thông báo"
-                  className="rounded-full p-0.5 text-white/75 hover:bg-white/15 hover:text-white"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
-          <div key={viewKey} className="flex-1 flex flex-col">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={viewKey}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
+            className="flex-1 flex flex-col"
+          >
             {activeView === 'trace' ? (
               <PublicTracePage
                 batchCode={traceBatchCode}
@@ -1392,6 +1380,13 @@ export default function App() {
                 onRegister={handleRegister}
                 onSubmitLead={handleSubmitLead}
                 onBackHome={() => navigateToView('landing')}
+              />
+            ) : activeView === 'landing' ? (
+              <LandingSections
+                onOpenPortal={navigateToView}
+                onSubmitLead={handleSubmitLead}
+                currentUser={currentUser}
+                onSelectPlan={handleSelectPlan}
               />
             ) : (
               <InteractivePortals
@@ -1455,26 +1450,25 @@ export default function App() {
                 onAddKnowledgeDoc={handleAddKnowledgeDoc}
               />
             )}
-          </div>
-          <FloatingChatbot
-            isOpen={isChatbotOpen}
-            onToggle={() => setIsChatbotOpen((prev) => !prev)}
-            onClose={() => setIsChatbotOpen(false)}
-            currentUser={currentUser}
-            onOpenAuth={openAuthView}
-            farmProfile={farmProfile}
-            logs={logs}
-            onAskAi={handleAskAi}
-            onOpenPricing={openPricing}
-            onLogAiSafety={handleLogAiSafety}
-            onEscalateToExpert={handleEscalateToExpert}
-            onOpenExpertTab={() => handleNavigateFarmerTab('ai')}
-            chatMessages={chatMessages}
-            setChatMessages={setChatMessages}
-          />
-        </div>
-      )}
-      {currentUser && (
+          </motion.div>
+        </AnimatePresence>
+        <FloatingChatbot
+          isOpen={isChatbotOpen}
+          onToggle={() => setIsChatbotOpen((prev) => !prev)}
+          onClose={() => setIsChatbotOpen(false)}
+          currentUser={currentUser}
+          onOpenAuth={openAuthView}
+          farmProfile={farmProfile}
+          logs={logs}
+          onAskAi={handleAskAi}
+          onOpenPricing={openPricing}
+          onLogAiSafety={handleLogAiSafety}
+          onEscalateToExpert={handleEscalateToExpert}
+          onOpenExpertTab={() => handleNavigateFarmerTab('ai')}
+          chatMessages={chatMessages}
+          setChatMessages={setChatMessages}
+        />
+        {currentUser && (
           <>
             <DailyDiaryPopup
               isOpen={showDailyPopup}
@@ -1520,6 +1514,7 @@ export default function App() {
             />
           </>
         )}
+      </div>
     </MotionConfig>
   );
 }

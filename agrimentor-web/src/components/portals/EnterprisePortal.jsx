@@ -370,7 +370,7 @@ export default function EnterprisePortal({
                 setOfferDraft((p) => ({ ...p, proposedPrice: e.target.value }))
               }
               placeholder="Giá thu mua đề nghị (vd: 25.000đ/kg)"
-              className="rounded-xl border border-slate-200 px-3 py-2 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20"
+              className="rounded-xl border border-slate-200 px-3 py-2 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
             />
             <input
               type="text"
@@ -379,7 +379,7 @@ export default function EnterprisePortal({
                 setOfferDraft((p) => ({ ...p, proposedVolume: e.target.value }))
               }
               placeholder="Sản lượng dự kiến chốt (vd: 2 tấn/tuần)"
-              className="rounded-xl border border-slate-200 px-3 py-2 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20"
+              className="rounded-xl border border-slate-200 px-3 py-2 focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
             />
           </div>
           <textarea
@@ -389,7 +389,7 @@ export default function EnterprisePortal({
               setOfferDraft((p) => ({ ...p, message: e.target.value }))
             }
             placeholder="Điều kiện giao nhận, thanh toán hoặc yêu cầu kỹ thuật..."
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20"
+            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
           />
           <label className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-950 cursor-pointer">
             <input
@@ -656,7 +656,7 @@ export default function EnterprisePortal({
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Tìm tên HTX, địa bàn..."
-                className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-2 text-xs focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20"
+                className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-2 text-xs focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
               />
             </div>
             <select

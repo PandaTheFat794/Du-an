@@ -149,7 +149,7 @@ export default function PublicTracePage({
                 value={searchCode}
                 onChange={(e) => setSearchCode(e.target.value)}
                 placeholder="Nhập mã lô in trên tem QR (vd: AM-RICE-2026-089)..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pl-9 pr-3 text-xs font-mono text-slate-800 focus:border-[#1B873F] focus:bg-white focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pl-9 pr-3 text-xs font-mono text-slate-800 focus:border-[#1B873F] focus:bg-white focus:ring-2 focus:ring-[#1B873F]/20"
               />
             </div>
             <button
@@ -292,7 +292,7 @@ export default function PublicTracePage({
               }}
               aria-label="Mã ẩn 6 chữ số trên tem chống giả"
               placeholder="Nhập 6 chữ số sau khi cào lớp phủ trên tem"
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-mono tracking-widest focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-mono tracking-widest focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20"
             />
             <button
               type="submit"

@@ -71,7 +71,7 @@ export default function HeroPhoneMockup() {
                 maxLength={6}
                 value={pinInput}
                 onChange={(e) => setPinInput(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono tracking-widest focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono tracking-widest focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20"
                 placeholder="839201"
               />
               <button

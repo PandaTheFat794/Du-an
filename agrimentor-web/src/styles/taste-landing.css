@@ -1,0 +1,473 @@
+/* Page-scoped styles for AgriMentor design-taste-frontend landing */
+
+/* Override src/index.css :root muted token cleanly for Landing >= 7.8:1 contrast on #FCFEFC / #EFF7F0 */
+html[data-view="landing"] {
+  --muted: #354d3e;
+  --p-muted: #354d3e;
+  --accent: #146b32;
+  --p-accent: #146b32;
+}
+
+/* Cancel Tailwind v4 logical inset (.start-*) that shifts system.css grid columns by 16-40px */
+html[data-view="landing"] :is(.start-1, .start-2, .start-3, .start-4, .start-5, .start-6, .start-7, .start-8, .start-9, .start-10) {
+  inset-inline-start: auto;
+}
+
+/* Hero triptych collage pieces */
+html[data-view="landing"] .ly-collage {
+  container-type: inline-size;
+}
+
+html[data-view="landing"] .ly-collage .ly-piece {
+  border-radius: var(--r-md);
+  border: 1px solid rgba(19, 42, 28, 0.12);
+  box-shadow: 0 1px 2px rgb(19 42 28 / 0.08), 0 20px 44px -22px rgb(19 42 28 / 0.28);
+  overflow: hidden;
+}
+
+html[data-view="landing"] .hero--triptych .hero__cta .btn {
+  height: var(--btn-h);
+  padding-inline: var(--s-5);
+  font-size: var(--t-body);
+}
+
+html[data-view="landing"] .am-card-qr {
+  background: #ffffff;
+  color: #132a1c;
+  padding: 5cqw 5cqw;
+  display: grid;
+  align-content: start;
+  gap: 2.2cqw;
+  font: 400 max(13px, 2.05cqw) / 1.38 var(--font-text);
+}
+
+html[data-view="landing"] .am-card-qr h4 {
+  font: 500 5.2cqw / 1.1 var(--font-display);
+  letter-spacing: -0.025em;
+  margin: 0;
+  color: #132a1c;
+}
+
+html[data-view="landing"] .am-card-qr .am-code {
+  font: 500 max(13px, 1.9cqw) / 1.2 var(--font-mono);
+  color: #146b32;
+}
+
+html[data-view="landing"] .am-card-qr .am-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+  padding-top: 1.8cqw;
+  border-top: 1px solid rgba(19, 42, 28, 0.12);
+}
+
+html[data-view="landing"] .am-card-qr .am-row strong {
+  font-weight: 500;
+  color: #132a1c;
+}
+
+html[data-view="landing"] .am-card-qr .am-ok {
+  color: #146b32;
+  font-weight: 600;
+}
+
+html[data-view="landing"] .am-card-pin {
+  background: #132a1c;
+  color: #fcfefc;
+  padding: 3.6cqw 4cqw;
+  display: grid;
+  align-content: space-between;
+  gap: 2cqw;
+  font: 400 max(13px, 1.9cqw) / 1.35 var(--font-text);
+}
+
+html[data-view="landing"] .am-card-pin .am-pin-num {
+  font: 500 max(16px, 4.2cqw) / 1 var(--font-mono);
+  letter-spacing: 0.12em;
+  color: #fcfefc;
+}
+
+html[data-view="landing"] .am-card-pin small {
+  color: #cde0d3;
+  font-size: max(13px, 1.75cqw);
+}
+
+html[data-view="landing"] .am-card-chip {
+  background: #ffffff;
+  color: #132a1c;
+  padding: 3cqw 3.4cqw;
+  display: grid;
+  gap: 1.4cqw;
+  font: 400 max(13px, 1.95cqw) / 1.32 var(--font-text);
+}
+
+html[data-view="landing"] .am-card-chip .am-lbl {
+  color: #354d3e;
+  font-size: max(13px, 1.75cqw);
+}
+
+html[data-view="landing"] .am-card-chip .am-val {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid rgba(19, 42, 28, 0.12);
+  border-radius: 1.4cqw;
+  padding: 1.5cqw 2cqw;
+  font-weight: 500;
+}
+
+html[data-view="landing"] .am-card-chip .am-val em {
+  font-style: normal;
+  font-family: var(--font-mono);
+  color: #146b32;
+}
+
+html[data-view="landing"] .am-card-alert {
+  background: #fff8f6;
+  color: #132a1c;
+  padding: 3.2cqw 3.6cqw;
+  display: grid;
+  gap: 1.4cqw;
+  font: 400 max(13px, 1.9cqw) / 1.35 var(--font-text);
+}
+
+html[data-view="landing"] .am-card-alert strong {
+  font-weight: 600;
+  color: #8c1d18;
+}
+
+html[data-view="landing"] .am-collage-pause {
+  position: absolute;
+  right: 4%;
+  bottom: 4%;
+  z-index: 4;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(19, 42, 28, 0.22);
+  background: #fcfefc;
+  color: #132a1c;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+html[data-view="landing"] .am-collage-pause:hover {
+  background: #eff7f0;
+}
+
+@media (max-width: 639px) {
+  html[data-view="landing"] .am-card-qr .am-row:nth-of-type(n + 4) {
+    display: none;
+  }
+  html[data-view="landing"] .am-collage-pause {
+    display: none;
+  }
+}
+
+/* Kit app-frame layout (sections-library.md #app-frame) */
+html[data-view="landing"] .app.ui {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  margin-top: var(--s-6);
+  background: var(--u-bg);
+  border: 1px solid var(--u-border);
+  border-radius: var(--u-r);
+  box-shadow: var(--u-shadow);
+  min-height: 440px;
+}
+
+html[data-view="landing"] .app > .app__pane {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+html[data-view="landing"] .app > .app__pane + .app__pane {
+  border-left: 1px solid var(--u-line);
+}
+
+html[data-view="landing"] .app > .app__pane > .ui-panel {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+html[data-view="landing"] .app > .app__pane::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 56px;
+  background: linear-gradient(transparent, var(--u-bg));
+  pointer-events: none;
+}
+
+html[data-view="landing"] .ui-win__nav-btn {
+  border: 0;
+  background: transparent;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  html[data-view="landing"] .app.ui {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  }
+}
+
+@media (max-width: 1023px) {
+  html[data-view="landing"] .app.ui {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 0;
+  }
+  html[data-view="landing"] .app > .app__pane + .app__pane {
+    border-left: 0;
+    border-top: 1px solid var(--u-line);
+  }
+  html[data-view="landing"] .app > .app__pane--list {
+    max-height: 220px;
+  }
+  html[data-view="landing"] .app > .app__pane--list::after {
+    display: none;
+  }
+  html[data-view="landing"] .app .ui-win__side {
+    display: none;
+  }
+  html[data-view="landing"] .app .ui-win__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* features-2x2 (.g2) panel heights so UI fragments fit inside their panels cleanly */
+html[data-view="landing"] #nang-luc .panel {
+  --p-h: 260px;
+  height: var(--p-h);
+  overflow: clip;
+}
+
+html[data-view="landing"] #nang-luc .panel .ui-notify__list,
+html[data-view="landing"] #nang-luc .panel .ui-toggles__list {
+  margin: 0;
+}
+
+@media (max-width: 639px) {
+  html[data-view="landing"] #nang-luc .panel {
+    --p-h: 176px;
+  }
+  html[data-view="landing"] #nang-luc .ui-chat__day {
+    display: none;
+  }
+  html[data-view="landing"] #nang-luc .stage {
+    --fade-h: 36px;
+  }
+}
+
+/* pinned-chapters: fit cleanly on 1 desktop screen when static (reduced motion), and 2 mobile screens */
+html[data-view="landing"] #quy-trinh .mo-pc__visual {
+  background: var(--p-surface);
+  border: 1px solid var(--line);
+  padding: var(--s-4);
+  display: grid;
+  place-items: center;
+}
+
+html[data-view="landing"] #quy-trinh .mo-pc__visual > .ui-panel {
+  width: 100%;
+  max-width: 460px;
+}
+
+@media (min-width: 640px) {
+  html[data-view="landing"] #quy-trinh:not(.is-live) .mo-pc__text {
+    gap: var(--s-4);
+  }
+  html[data-view="landing"] #quy-trinh:not(.is-live) .mo-pc__steps {
+    gap: var(--s-3);
+  }
+  html[data-view="landing"] #quy-trinh:not(.is-live) .mo-pc__step {
+    padding: var(--s-3) 0 0;
+  }
+  html[data-view="landing"] #quy-trinh:not(.is-live) .mo-pc__visual {
+    padding: var(--s-3);
+  }
+  html[data-view="landing"] #quy-trinh:not(.is-live) .mo-pc__visual .ui-panel {
+    padding: 10px 12px;
+  }
+}
+
+@media (max-width: 639px) {
+  html[data-view="landing"] main > #quy-trinh[data-moment="pinned-chapters"]:not(.is-live) {
+    min-height: 200lvh;
+  }
+  html[data-view="landing"] #quy-trinh .mo-pc__visual {
+    padding: var(--s-3);
+    aspect-ratio: auto;
+  }
+}
+
+/* Uniform H3 heading scale inside main */
+html[data-view="landing"] main h3 {
+  font-size: var(--t-card);
+  line-height: 1.3;
+  letter-spacing: -0.012em;
+}
+
+/* Proof stats grid (counter-rolls moment) */
+html[data-view="landing"] .am-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: var(--gutter);
+  row-gap: var(--s-5);
+  align-content: start;
+}
+
+html[data-view="landing"] .am-stat {
+  border-top: 1px solid var(--line);
+  padding-top: var(--s-5);
+  padding-bottom: var(--s-3);
+  display: grid;
+  gap: var(--s-2);
+}
+
+@media (max-width: 639px) {
+  html[data-view="landing"] .am-stats {
+    grid-template-columns: 1fr;
+    gap: var(--s-4);
+  }
+  html[data-view="landing"] .am-stat {
+    padding-top: var(--s-3);
+    padding-bottom: 0;
+  }
+}
+
+/* Pricing cards: uniform height, hairline border, icon in header */
+html[data-view="landing"] .am-plan {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: #ffffff;
+  padding: var(--s-5);
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: var(--s-4);
+}
+
+html[data-view="landing"] .am-plan--featured {
+  border-color: var(--p-accent);
+}
+
+html[data-view="landing"] .am-plan__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+html[data-view="landing"] .am-plan__price {
+  font: 500 var(--t-stat) / 1.05 var(--font-display);
+  letter-spacing: var(--display-tracking);
+  margin: 0;
+}
+
+html[data-view="landing"] .am-plan ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+html[data-view="landing"] .am-plan li {
+  font-size: 16px;
+  line-height: 1.45;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+/* Open FAQ details items without chrome */
+html[data-view="landing"] details.faq__item {
+  border-top: 1px solid var(--line);
+  padding-block: var(--s-3);
+}
+
+html[data-view="landing"] details.faq__item:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+html[data-view="landing"] details.faq__item > summary {
+  list-style: none;
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: var(--t-card);
+  line-height: 1.3;
+  color: var(--p-ink);
+  cursor: pointer;
+}
+
+html[data-view="landing"] details.faq__item > summary::-webkit-details-marker {
+  display: none;
+}
+
+html[data-view="landing"] details.faq__item > p {
+  margin-top: var(--s-2);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--p-ink);
+}
+
+/* Fix close__word ascender clipping & overflow across desktop & mobile */
+html[data-view="landing"] .close__word {
+  font-size: clamp(40px, 11.5vw, 176px);
+  line-height: 1.04;
+  overflow: visible;
+  padding-top: 0.06em;
+}
+
+html[data-view="landing"] .footer__col a,
+html[data-view="landing"] .footer__col button {
+  overflow-wrap: anywhere;
+}
+
+/* Mobile 320px-380px nav bar fits clean with zero overflow */
+@media (max-width: 380px) {
+  html[data-view="landing"] .nav:not(.is-open) .nav__actions {
+    display: none;
+  }
+  html[data-view="landing"] .nav:not(.is-open) .nav__toggle {
+    margin-left: auto;
+  }
+}
+
+/* Compact phone #faq form & mobile section screen counts */
+@media (max-width: 639px) {
+  html[data-view="landing"] #nang-luc,
+  html[data-view="landing"] #nghi-dinh-372,
+  html[data-view="landing"] #pricing,
+  html[data-view="landing"] #faq {
+    --hm: 2;
+  }
+  html[data-view="landing"] #faq .form {
+    gap: 10px;
+  }
+  html[data-view="landing"] #faq .form input {
+    height: 44px;
+  }
+  html[data-view="landing"] #faq details.faq__item {
+    padding-block: 8px;
+  }
+}
+
+/* Tablet 640-1023 section heights */
+@media (min-width: 640px) and (max-width: 1023px) {
+  html[data-view="landing"] #nang-luc,
+  html[data-view="landing"] #pricing,
+  html[data-view="landing"] #faq {
+    --h: 2;
+  }
+}

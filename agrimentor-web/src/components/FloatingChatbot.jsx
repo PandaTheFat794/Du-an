@@ -476,7 +476,7 @@ export default function FloatingChatbot({
                       ? 'Đang nghe giọng nói...'
                       : 'Hỏi cơ bản về VietGAP, PHI...'
                   }
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20"
                 />
                 <button
                   type="submit"

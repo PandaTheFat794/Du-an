@@ -379,6 +379,8 @@ export default function FarmerPortal({
           terrain: farmProfile.terrain,
           capitalBudget: farmProfile.capitalBudget,
           areaHa: farmProfile.areaHa,
+          fertilizerMethod: farmProfile.fertilizerMethod,
+          cultivationMethod: farmProfile.cultivationMethod,
           phiStatus,
           imageDataUrl: attachedImg,
           history: messages.slice(-6).map((m) => ({ role: m.role, text: m.text })),
@@ -1431,6 +1433,128 @@ export default function FarmerPortal({
                       </p>
                     )}
                   </div>
+
+                  <div className="sm:col-span-2 rounded-xl border border-teal-200 bg-teal-50/40 p-3.5 space-y-3">
+                    <div className="space-y-1.5">
+                      <label className="flex items-center gap-1.5 text-xs font-bold text-teal-900">
+                        <Sparkles className="h-3.5 w-3.5 text-teal-700" />
+                        <span>Hình thức bón phân (Chọn tự điền hoặc tự ghi)</span>
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {FARMING_METHOD_GUIDES.filter((g) => g.category === 'fertilizer').map(
+                          (guide) => {
+                            const active =
+                              String(farmProfile.fertilizerMethod || '').trim().toLowerCase() ===
+                              guide.name.toLowerCase();
+                            return (
+                              <button
+                                key={guide.id}
+                                type="button"
+                                onClick={() =>
+                                  setFarmProfile((prev) => ({
+                                    ...prev,
+                                    fertilizerMethod: guide.name,
+                                  }))
+                                }
+                                className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold text-left transition ${
+                                  active
+                                    ? 'border-teal-600 bg-teal-600 text-white shadow-sm'
+                                    : 'border-teal-200 bg-white text-teal-900 hover:bg-teal-50'
+                                }`}
+                              >
+                                {guide.name}
+                              </button>
+                            );
+                          }
+                        )}
+                      </div>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          value={farmProfile.fertilizerMethod || ''}
+                          onChange={(e) =>
+                            setFarmProfile((prev) => ({
+                              ...prev,
+                              fertilizerMethod: e.target.value,
+                            }))
+                          }
+                          placeholder="Tự ghi hình thức bón phân hoặc chọn gợi ý ở trên..."
+                          className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 focus:outline-none"
+                        />
+                        {String(farmProfile.fertilizerMethod || '').trim() && (
+                          <button
+                            type="button"
+                            onClick={() => openMethodDetail(farmProfile.fertilizerMethod)}
+                            className="inline-flex shrink-0 items-center justify-center gap-1 rounded-xl border border-teal-300 bg-white px-3 py-2 text-xs font-bold text-teal-800 hover:bg-teal-100"
+                          >
+                            <Info className="h-3.5 w-3.5" />
+                            <span>Xem cách thức chi tiết</span>
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 border-t border-teal-200/70 pt-3">
+                      <label className="flex items-center gap-1.5 text-xs font-bold text-teal-900">
+                        <Sprout className="h-3.5 w-3.5 text-teal-700" />
+                        <span>Phương pháp canh tác (Chọn tự điền hoặc tự ghi)</span>
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {FARMING_METHOD_GUIDES.filter((g) => g.category === 'cultivation').map(
+                          (guide) => {
+                            const active =
+                              String(farmProfile.cultivationMethod || '').trim().toLowerCase() ===
+                              guide.name.toLowerCase();
+                            return (
+                              <button
+                                key={guide.id}
+                                type="button"
+                                onClick={() =>
+                                  setFarmProfile((prev) => ({
+                                    ...prev,
+                                    cultivationMethod: guide.name,
+                                  }))
+                                }
+                                className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold text-left transition ${
+                                  active
+                                    ? 'border-teal-600 bg-teal-600 text-white shadow-sm'
+                                    : 'border-teal-200 bg-white text-teal-900 hover:bg-teal-50'
+                                }`}
+                              >
+                                {guide.name}
+                              </button>
+                            );
+                          }
+                        )}
+                      </div>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="text"
+                          value={farmProfile.cultivationMethod || ''}
+                          onChange={(e) =>
+                            setFarmProfile((prev) => ({
+                              ...prev,
+                              cultivationMethod: e.target.value,
+                            }))
+                          }
+                          placeholder="Tự ghi phương pháp canh tác hoặc chọn gợi ý ở trên..."
+                          className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-800 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 focus:outline-none"
+                        />
+                        {String(farmProfile.cultivationMethod || '').trim() && (
+                          <button
+                            type="button"
+                            onClick={() => openMethodDetail(farmProfile.cultivationMethod)}
+                            className="inline-flex shrink-0 items-center justify-center gap-1 rounded-xl border border-teal-300 bg-white px-3 py-2 text-xs font-bold text-teal-800 hover:bg-teal-100"
+                          >
+                            <Info className="h-3.5 w-3.5" />
+                            <span>Xem cách thức chi tiết</span>
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -1486,6 +1610,30 @@ export default function FarmerPortal({
                   <p>
                     <strong>Mức vốn ({selectedCapitalObj.value}):</strong> {selectedCapitalObj.advice}
                   </p>
+                  {(farmProfile.fertilizerMethod || farmProfile.cultivationMethod) && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {farmProfile.fertilizerMethod && (
+                        <button
+                          type="button"
+                          onClick={() => openMethodDetail(farmProfile.fertilizerMethod)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-teal-300 bg-white px-2.5 py-1 text-[11px] font-bold text-teal-800 hover:bg-teal-50"
+                        >
+                          <Info className="h-3 w-3" />
+                          Bón phân: {farmProfile.fertilizerMethod}
+                        </button>
+                      )}
+                      {farmProfile.cultivationMethod && (
+                        <button
+                          type="button"
+                          onClick={() => openMethodDetail(farmProfile.cultivationMethod)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-teal-300 bg-white px-2.5 py-1 text-[11px] font-bold text-teal-800 hover:bg-teal-50"
+                        >
+                          <Info className="h-3 w-3" />
+                          Canh tác: {farmProfile.cultivationMethod}
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Crop-specific Export & Technical Standards */}
@@ -2022,7 +2170,7 @@ export default function FarmerPortal({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="flex items-center gap-1.5 text-xs font-bold text-teal-900">
                     <Sparkles className="h-3.5 w-3.5 text-teal-700" />
-                    <span>Phương pháp bón phân / canh tác (Chọn tự điền hoặc tự ghi)</span>
+                    <span>Hình thức bón phân / Phương pháp canh tác (Chọn tự điền hoặc tự ghi)</span>
                   </label>
                   <div className="inline-flex rounded-lg border border-teal-200 bg-white p-0.5 text-[11px] font-bold">
                     <button
@@ -2158,19 +2306,70 @@ export default function FarmerPortal({
               )}
 
               {logForm.type === 'fertilizer' && (
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Liều lượng (kg/ha)
-                  </label>
-                  <input
-                    type="text"
-                    value={logForm.dosage}
-                    onChange={(e) =>
-                      setLogForm((prev) => ({ ...prev, dosage: e.target.value }))
-                    }
-                    placeholder="Vd: 50 kg/ha hoặc 20ml / bình 16L"
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                  />
+                <div className="space-y-3">
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                      <label className="block text-xs font-semibold text-slate-700">
+                        Hình thức bón phân
+                      </label>
+                      {farmProfile.fertilizerMethod && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const matched = findMethodGuide(farmProfile.fertilizerMethod);
+                            if (matched) {
+                              applyMethodPreset(matched);
+                            } else {
+                              setLogForm((prev) => ({
+                                ...prev,
+                                method: farmProfile.fertilizerMethod,
+                              }));
+                            }
+                          }}
+                          className="text-[11px] font-bold text-teal-700 hover:underline"
+                        >
+                          Dùng từ Hồ sơ vườn
+                        </button>
+                      )}
+                    </div>
+                    <select
+                      value={
+                        FARMING_METHOD_GUIDES.find(
+                          (g) =>
+                            g.category === 'fertilizer' &&
+                            g.name.toLowerCase() === logForm.method.trim().toLowerCase()
+                        )?.id || ''
+                      }
+                      onChange={(e) => {
+                        const selected = FARMING_METHOD_GUIDES.find((g) => g.id === e.target.value);
+                        if (selected) {
+                          applyMethodPreset(selected);
+                        }
+                      }}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
+                    >
+                      <option value="">-- Chọn hình thức bón phân hoặc tự ghi bên trên --</option>
+                      {FARMING_METHOD_GUIDES.filter((g) => g.category === 'fertilizer').map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Liều lượng (kg/ha)
+                    </label>
+                    <input
+                      type="text"
+                      value={logForm.dosage}
+                      onChange={(e) =>
+                        setLogForm((prev) => ({ ...prev, dosage: e.target.value }))
+                      }
+                      placeholder="Vd: 50 kg/ha hoặc 20ml / bình 16L"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                    />
+                  </div>
                 </div>
               )}
 

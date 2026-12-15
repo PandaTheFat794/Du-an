@@ -63,6 +63,7 @@ export default function App() {
   const [showDailyPopup, setShowDailyPopup] = useState(false);
 
   const [apiOnline, setApiOnline] = useState(false);
+  const [aiApiOnline, setAiApiOnline] = useState(false);
   const [adminPasscode, setAdminPasscode] = useState('');
 
   // Auth state
@@ -162,6 +163,7 @@ export default function App() {
         if (cancelled) return;
         applyBootstrapPayload(snapshot);
         setApiOnline(true);
+        setAiApiOnline(true);
 
         const token = getAuthToken();
         if (token) {
@@ -177,6 +179,14 @@ export default function App() {
         }
       } catch {
         if (!cancelled) setApiOnline(false);
+        try {
+          const health = await apiRequest('/api/health', { timeoutMs: 5000 });
+          if (!cancelled && health?.ok) {
+            setAiApiOnline(true);
+          }
+        } catch {
+          if (!cancelled) setAiApiOnline(false);
+        }
       } finally {
         hydratedRef.current = true;
       }
@@ -994,11 +1004,12 @@ export default function App() {
   };
 
   const handleAskAi = async (payload) => {
-    if (!apiOnline) return null;
+    if (!apiOnline && !aiApiOnline) return null;
     try {
       const res = await apiRequest('/api/ai/chat', {
         method: 'POST',
         body: payload,
+        timeoutMs: 28000,
       });
       if (res.safetyLog) {
         setAiSafetyLogs((prev) => [res.safetyLog, ...prev]);

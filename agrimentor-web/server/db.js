@@ -250,6 +250,8 @@ export function createDatabase(dbPath = DEFAULT_DB_PATH) {
   const plotAlterStmts = [
     "ALTER TABLE farms_plots ADD COLUMN terrain TEXT NOT NULL DEFAULT 'Đất phù sa đồng bằng';",
     "ALTER TABLE farms_plots ADD COLUMN capital_budget TEXT NOT NULL DEFAULT '20 – 50 triệu đ/vụ';",
+    "ALTER TABLE farms_plots ADD COLUMN fertilizer_method TEXT NOT NULL DEFAULT 'Bón lót cải tạo đất (hữu cơ hoai + lân)';",
+    "ALTER TABLE farms_plots ADD COLUMN cultivation_method TEXT NOT NULL DEFAULT 'Tưới ngập khô xen kẽ (AWD — Giảm phát thải)';",
   ];
   for (const stmt of plotAlterStmts) {
     try {

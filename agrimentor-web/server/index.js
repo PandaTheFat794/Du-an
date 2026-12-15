@@ -591,6 +591,10 @@ export function createApiServer({
           region: p.region,
           terrain: p.terrain || 'Đất phù sa đồng bằng',
           capitalBudget: p.capital_budget || '20 – 50 triệu đ/vụ',
+          fertilizerMethod:
+            p.fertilizer_method || 'Bón lót cải tạo đất (hữu cơ hoai + lân)',
+          cultivationMethod:
+            p.cultivation_method || 'Tưới ngập khô xen kẽ (AWD — Giảm phát thải)',
           areaHa: p.area_ha,
           cropId: p.crop_id,
           targetStandard: p.target_standard,
@@ -606,6 +610,10 @@ export function createApiServer({
                 region: plot.region,
                 terrain: plot.terrain || 'Đất phù sa đồng bằng',
                 capitalBudget: plot.capital_budget || '20 – 50 triệu đ/vụ',
+                fertilizerMethod:
+                  plot.fertilizer_method || 'Bón lót cải tạo đất (hữu cơ hoai + lân)',
+                cultivationMethod:
+                  plot.cultivation_method || 'Tưới ngập khô xen kẽ (AWD — Giảm phát thải)',
                 areaHa: plot.area_ha,
                 cropId: plot.crop_id,
                 targetStandard: plot.target_standard,
@@ -682,9 +690,19 @@ export function createApiServer({
         const checkedIds = Array.isArray(body.checkedIds)
           ? body.checkedIds
           : JSON.parse(currentPlot?.checked_ids_json || '[]');
+        const fertilizerMethod = String(
+          profile.fertilizerMethod ??
+            currentPlot.fertilizer_method ??
+            'Bón lót cải tạo đất (hữu cơ hoai + lân)'
+        ).trim();
+        const cultivationMethod = String(
+          profile.cultivationMethod ??
+            currentPlot.cultivation_method ??
+            'Tưới ngập khô xen kẽ (AWD — Giảm phát thải)'
+        ).trim();
         db.prepare(`
           UPDATE farms_plots
-          SET user_id = ?, farm_name = ?, puc_code = ?, region = ?, terrain = ?, capital_budget = ?, area_ha = ?, crop_id = ?, target_standard = ?, planting_date = ?, checked_ids_json = ?, updated_at = ?
+          SET user_id = ?, farm_name = ?, puc_code = ?, region = ?, terrain = ?, capital_budget = ?, fertilizer_method = ?, cultivation_method = ?, area_ha = ?, crop_id = ?, target_standard = ?, planting_date = ?, checked_ids_json = ?, updated_at = ?
           WHERE id = ?
         `).run(
           user.id,
@@ -693,6 +711,8 @@ export function createApiServer({
           profile.region || currentPlot.region,
           profile.terrain || currentPlot.terrain || 'Đất phù sa đồng bằng',
           profile.capitalBudget || currentPlot.capital_budget || '20 – 50 triệu đ/vụ',
+          fertilizerMethod,
+          cultivationMethod,
           Number(profile.areaHa) || currentPlot.area_ha,
           profile.cropId || currentPlot.crop_id,
           profile.targetStandard || currentPlot.target_standard,
@@ -716,6 +736,12 @@ export function createApiServer({
         const region = String(profile.region || user.region || 'Đồng bằng sông Hồng').trim();
         const terrain = String(profile.terrain || 'Đất phù sa đồng bằng').trim();
         const capitalBudget = String(profile.capitalBudget || '20 – 50 triệu đ/vụ').trim();
+        const fertilizerMethod = String(
+          profile.fertilizerMethod || 'Bón lót cải tạo đất (hữu cơ hoai + lân)'
+        ).trim();
+        const cultivationMethod = String(
+          profile.cultivationMethod || 'Tưới ngập khô xen kẽ (AWD — Giảm phát thải)'
+        ).trim();
         const areaHa = Number(profile.areaHa) || 0.5;
         const cropId = String(profile.cropId || 'rice').trim();
         const cropName = String(body.cropName || cropId).trim();
@@ -723,8 +749,8 @@ export function createApiServer({
         const plantingDate = String(profile.plantingDate || today).trim();
 
         db.prepare(`
-          INSERT INTO farms_plots (id, user_id, farm_name, puc_code, region, terrain, capital_budget, area_ha, crop_id, target_standard, planting_date, checked_ids_json, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          INSERT INTO farms_plots (id, user_id, farm_name, puc_code, region, terrain, capital_budget, fertilizer_method, cultivation_method, area_ha, crop_id, target_standard, planting_date, checked_ids_json, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
           plotId,
           user.id,
@@ -733,6 +759,8 @@ export function createApiServer({
           region,
           terrain,
           capitalBudget,
+          fertilizerMethod,
+          cultivationMethod,
           areaHa,
           cropId,
           targetStandard,
@@ -768,6 +796,8 @@ export function createApiServer({
           region,
           terrain,
           capitalBudget,
+          fertilizerMethod,
+          cultivationMethod,
           areaHa,
           cropId,
           targetStandard,
@@ -1242,6 +1272,8 @@ export function createApiServer({
           terrain: body.terrain,
           capitalBudget: body.capitalBudget,
           areaHa: body.areaHa,
+          fertilizerMethod: body.fertilizerMethod,
+          cultivationMethod: body.cultivationMethod,
           phiStatus: body.phiStatus,
           imageDataUrl: fullAccess ? body.imageDataUrl : null,
           history: fullAccess ? body.history : [],

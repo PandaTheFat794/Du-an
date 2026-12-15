@@ -659,6 +659,8 @@ export const INITIAL_FARM_PROFILE = {
   cropId: 'rice',
   targetStandard: 'VietGAP (TCVN 11892-1:2026)',
   exportStandard: 'SRP (Tiêu chuẩn lúa gạo bền vững giảm phát thải)',
+  fertilizerMethod: 'Bón lót cải tạo đất (hữu cơ hoai + lân)',
+  cultivationMethod: 'Tưới ngập khô xen kẽ (AWD — Giảm phát thải)',
   plantingDate: getOffsetIsoDate(42),
 };
 

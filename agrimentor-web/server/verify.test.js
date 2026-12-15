@@ -5,6 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApiServer } from './index.js';
+import healthHandler from '../api/health.js';
+import bannedChemicalsHandler from '../api/banned-chemicals.js';
+import aiChatHandler from '../api/ai/chat.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const KB_PATH = path.join(__dirname, 'knowledgeBase.json');
@@ -563,6 +566,8 @@ test('8. Multi-farmer isolation: separate plots, terrain/budget/plantingDate & l
         cropId: 'coffee',
         terrain: 'Đất đỏ bazan cao nguyên',
         capitalBudget: '50 – 150 triệu đ/vụ',
+        fertilizerMethod: 'Bón hòa nước tưới nhỏ giọt (Fertigation)',
+        cultivationMethod: 'Che phủ gốc giữ ẩm & Tỉa cành tạo tán',
         plantingDate: '2026-11-20',
       },
       checkedIds: ['c1'],
@@ -604,6 +609,14 @@ test('8. Multi-farmer isolation: separate plots, terrain/budget/plantingDate & l
   assert.equal(newBoot2.data.farmProfile.cropId, 'coffee');
   assert.equal(newBoot2.data.farmProfile.terrain, 'Đất đỏ bazan cao nguyên');
   assert.equal(newBoot2.data.farmProfile.capitalBudget, '50 – 150 triệu đ/vụ');
+  assert.equal(
+    newBoot2.data.farmProfile.fertilizerMethod,
+    'Bón hòa nước tưới nhỏ giọt (Fertigation)'
+  );
+  assert.equal(
+    newBoot2.data.farmProfile.cultivationMethod,
+    'Che phủ gốc giữ ẩm & Tỉa cành tạo tán'
+  );
   assert.equal(newBoot2.data.farmProfile.plantingDate, '2026-11-20');
   assert.equal(newBoot2.data.logs.length, 1);
 
@@ -697,4 +710,54 @@ test('9. Subscription plans & AI quota: demo accounts, 5/day limit on farmer_bas
   assert.equal(aiProTurn.status, 200);
   assert.ok(!aiProTurn.data.limitReached);
   assert.equal(aiProTurn.data.accessTier, 'pro');
+});
+
+function createMockRes() {
+  return {
+    statusCode: 200,
+    headers: {},
+    body: '',
+    setHeader(k, v) {
+      this.headers[k] = v;
+    },
+    end(chunk = '') {
+      this.body += chunk;
+    },
+  };
+}
+
+test('10. Vercel serverless handlers: health, banned-chemicals (16), and ai/chat safety-guardrail', async () => {
+  const healthRes = createMockRes();
+  await healthHandler({ method: 'GET' }, healthRes);
+  assert.equal(healthRes.statusCode, 200);
+  const healthData = JSON.parse(healthRes.body);
+  assert.equal(healthData.ok, true);
+  assert.equal(healthData.runtime, 'vercel-serverless');
+
+  const catalogRes = createMockRes();
+  await bannedChemicalsHandler({ method: 'GET' }, catalogRes);
+  assert.equal(catalogRes.statusCode, 200);
+  const catalogData = JSON.parse(catalogRes.body);
+  assert.equal(catalogData.total, 16);
+  assert.equal(catalogData.items.length, 16);
+
+  const aiRes = createMockRes();
+  await aiChatHandler(
+    {
+      method: 'POST',
+      body: {
+        question: 'Dùng Paraquat phun diệt cỏ vườn được không?',
+        cropId: 'rice',
+        fertilizerMethod: 'Bón lót cải tạo đất (hữu cơ hoai + lân)',
+        cultivationMethod: 'Tưới ngập khô xen kẽ (AWD — Giảm phát thải)',
+      },
+    },
+    aiRes
+  );
+  assert.equal(aiRes.statusCode, 200);
+  const aiData = JSON.parse(aiRes.body);
+  assert.equal(aiData.blocked, true);
+  assert.equal(aiData.mode, 'safety-guardrail');
+  assert.equal(aiData.runtime, 'vercel-serverless');
+  assert.match(aiData.answer, /TỪ CHỐI TRẢ LỜI/i);
 });

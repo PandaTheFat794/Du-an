@@ -126,7 +126,19 @@ export function sanitizeExpertText(text = '') {
     .trim();
 }
 
-function buildLocalRagAnswer({ question, cropName, cropAgeDays, region, terrain, capitalBudget, phiStatus, hasImage, docs }) {
+function buildLocalRagAnswer({
+  question,
+  cropName,
+  cropAgeDays,
+  region,
+  terrain,
+  capitalBudget,
+  fertilizerMethod,
+  cultivationMethod,
+  phiStatus,
+  hasImage,
+  docs,
+}) {
   const lower = String(question || '').toLowerCase();
   if (!hasImage && question.trim().length < 18) {
     return {
@@ -144,8 +156,9 @@ function buildLocalRagAnswer({ question, cropName, cropAgeDays, region, terrain,
     ? `Theo sổ nhật ký, lần phun gần nhất đã cách đây ${phiStatus.daysSinceLastSpray} ngày (cần tối thiểu ${phiStatus.requiredPhi} ngày cách ly).`
     : 'Ruộng chưa ghi nhận đợt phun thuốc BVTV nào gần đây nên khá thuận lợi nếu cần xử lý sinh học.';
 
-  const fieldNote = terrain || capitalBudget
-    ? `\n\nLưu ý theo điều kiện vườn (${[region, terrain, capitalBudget].filter(Boolean).join(' · ')}): ưu tiên làm rãnh thoát nước/tủ gốc phù hợp địa thế và chọn vật tư sinh học vừa mức ngân sách vụ.`
+  const methodSummary = [fertilizerMethod, cultivationMethod].filter(Boolean).join(' · ');
+  const fieldNote = terrain || capitalBudget || methodSummary
+    ? `\n\nLưu ý theo điều kiện vườn (${[region, terrain, capitalBudget, methodSummary].filter(Boolean).join(' · ')}): ưu tiên làm rãnh thoát nước/tủ gốc phù hợp địa thế và chọn vật tư sinh học vừa mức ngân sách vụ.`
     : '';
 
   const isPestOrSpray =
@@ -187,6 +200,8 @@ async function callGeminiWithRag({
   terrain,
   capitalBudget,
   areaHa,
+  fertilizerMethod,
+  cultivationMethod,
   phiStatus,
   imageDataUrl,
   docs,
@@ -216,7 +231,9 @@ async function callGeminiWithRag({
       region ? ` Vùng: ${region}.` : ''
     }${terrain ? ` Địa thế đất: ${terrain}.` : ''}${
       areaHa ? ` Diện tích: ${areaHa} ha.` : ''
-    }${capitalBudget ? ` Mức vốn vụ: ${capitalBudget} (hãy gợi ý giải pháp và vật tư phù hợp địa thế và ngân sách này).` : ''} ${phiSummary}`,
+    }${capitalBudget ? ` Mức vốn vụ: ${capitalBudget} (hãy gợi ý giải pháp và vật tư phù hợp địa thế và ngân sách này).` : ''}${
+      fertilizerMethod ? ` Hình thức bón phân: ${fertilizerMethod}.` : ''
+    }${cultivationMethod ? ` Phương pháp canh tác: ${cultivationMethod}.` : ''} ${phiSummary}`,
     '',
     'TÀI LIỆU THAM CHIẾU ĐÃ DUYỆT:',
     contextText,
@@ -352,6 +369,8 @@ export async function askAgriMentorAi({
   terrain = '',
   capitalBudget = '',
   areaHa = '',
+  fertilizerMethod = '',
+  cultivationMethod = '',
   phiStatus = null,
   imageDataUrl = null,
   history = [],
@@ -432,6 +451,8 @@ export async function askAgriMentorAi({
         terrain,
         capitalBudget,
         areaHa,
+        fertilizerMethod,
+        cultivationMethod,
         phiStatus,
         imageDataUrl,
         docs,
@@ -450,6 +471,8 @@ export async function askAgriMentorAi({
     region,
     terrain,
     capitalBudget,
+    fertilizerMethod,
+    cultivationMethod,
     phiStatus,
     hasImage: Boolean(imageDataUrl),
     docs,

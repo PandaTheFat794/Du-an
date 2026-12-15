@@ -118,5 +118,25 @@
     "updatedAt": "2026-12-01",
     "keywords": ["kiểm định", "mức 2", "lấy mẫu", "gửi mẫu", "chi phí", "chiết khấu", "pro", "htx", "phòng thử nghiệm"],
     "content": "Chỉ gửi hồ sơ kiểm định Mức 2 sau khi đạt Sơ kiểm Mức 1 (≥ 80% và đủ PHI): thu 1–2 kg nông sản (MRL), 500g đất (QCVN 03:2023) và 1 lít nước (QCVN 08:2023). Tài khoản Nông dân Pro được giảm 15% phí kiểm nghiệm & 20% tem QR; Doanh nghiệp & HTX được giảm 25% cả hai."
+  },
+  {
+    "id": "RICE-FERTILIZATION-GUIDE",
+    "cropIds": ["rice"],
+    "source": "Quy trình Bón phân & Bón thúc cho Lúa theo giai đoạn (Cục Trồng trọt · VietGAP/SRP)",
+    "version": "v2.3",
+    "reviewer": "TS. Nguyễn Văn Nam (Hội đồng Nông học)",
+    "updatedAt": "2026-12-15",
+    "keywords": ["bón thúc", "bón phân", "bón lót", "đón đòng", "đẻ nhánh", "nuôi hạt", "khi nào bón", "lịch bón", "lúa", "urê", "kali", "npk", "bảng so màu lá", "lcc"],
+    "content": "Lịch bón phân cho lúa chuẩn VietGAP/SRP chia 1 đợt bón lót và 3 đợt bón thúc chính: (1) Bón lót trước gieo sạ/cấy: phân hữu cơ hoai mục + toàn bộ phân lân (và 1 phần NPK lót) vùi đều vào đất. (2) Bón thúc đợt 1 (7–10 ngày sau sạ, khi lúa ra 2–3 lá): bón đạm/NPK giúp bén rễ, hồi xanh và đẻ nhánh sớm. (3) Bón thúc đợt 2 (18–22 ngày sau sạ, giai đoạn đẻ nhánh rộ): bón đạm + lân/NPK để đạt số chồi hữu hiệu tối ưu. (4) Bón thúc đợt 3 — đón đòng (38–45 ngày sau sạ tùy giống ngắn/trung ngày, khi lá lúa ngả màu xanh vàng và bóc thân thấy tim đèn 1–2 mm): bón phối hợp Kali và Đạm theo bảng so màu lá (LCC) giúp bông to, chắc hạt, cứng cây. Khi bón thúc giữ mực nước ruộng nông 3–5 cm và khép cống tối thiểu 3 ngày tránh rửa trôi; tuyệt đối ngừng bón đạm urê trước thu hoạch ít nhất 7–10 ngày và không bón thừa đạm khi ruộng đang chớm đạo ôn."
+  },
+  {
+    "id": "FERTILIZATION-METHODS-GUIDE",
+    "cropIds": ["rice", "coffee", "durian", "dragonfruit", "pepper", "cashew", "rubber", "tea", "sweetpotato"],
+    "source": "Hướng dẫn 5 Hình thức Bón phân & Kỹ thuật Canh tác chuẩn GAP (AgriMentor)",
+    "version": "v2.3",
+    "reviewer": "TS. Nguyễn Văn Nam (Hội đồng Nông học)",
+    "updatedAt": "2026-12-15",
+    "keywords": ["hình thức bón phân", "cách bón phân", "phương pháp bón", "bón thúc", "bón lót", "fertigation", "nhỏ giọt", "phun phân bón lá", "bón theo rãnh", "bón vãi", "trung vi lượng"],
+    "content": "5 hình thức bón phân chuẩn GAP: (1) Bón lót cải tạo đất trước xuống giống 5–7 ngày bằng phân hữu cơ hoai mục + lân + Trichoderma, cấm phân chuồng tươi. (2) Bón thúc theo rãnh/hốc cách gốc 15–20 cm theo mép tán rồi lấp đất và tưới ẩm. (3) Bón hòa nước tưới nhỏ giọt (Fertigation): chạy nước sạch 10 phút đầu, châm phân hòa tan kiểm soát EC/pH, xả nước sạch 10–15 phút cuối, không pha chung Canxi với Lân/Sunphat. (4) Phun phân bón lá trung vi lượng (Canxi-Bo, Mg, Zn) vào sáng sớm 6–8h hoặc chiều mát 16–18h. (5) Bón vãi đều theo hàng/mặt ruộng khi mực nước lúa nông 3–5 cm, tránh bón lúc lá ướt sương."
   }
 ]

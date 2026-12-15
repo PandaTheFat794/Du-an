@@ -760,4 +760,24 @@ test('10. Vercel serverless handlers: health, banned-chemicals (16), and ai/chat
   assert.equal(aiData.mode, 'safety-guardrail');
   assert.equal(aiData.runtime, 'vercel-serverless');
   assert.match(aiData.answer, /TỪ CHỐI TRẢ LỜI/i);
+
+  const fertBasicRes = createMockRes();
+  await aiChatHandler(
+    {
+      method: 'POST',
+      body: {
+        question: 'khi nào bón thúc cho lúa',
+        cropId: 'rice',
+        basicOnly: true,
+      },
+    },
+    fertBasicRes
+  );
+  assert.equal(fertBasicRes.statusCode, 200);
+  const fertBasicData = JSON.parse(fertBasicRes.body);
+  assert.equal(fertBasicData.mode, 'basic-guest');
+  assert.match(fertBasicData.source, /Quy trình Bón phân & Bón thúc cho Lúa/i);
+  assert.match(fertBasicData.answer, /7–10/);
+  assert.match(fertBasicData.answer, /18–22/);
+  assert.match(fertBasicData.answer, /đón đòng/i);
 });

@@ -87,8 +87,18 @@ export function isAgricultureRelevant(question = '', hasImage = false) {
   return false;
 }
 
+function stripVietnameseAccents(text = '') {
+  return String(text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase();
+}
+
 export function retrieveRelevantDocs(query = '', cropId = 'rice', topK = 3, targetStandard = '') {
   const normalized = String(query || '').toLowerCase();
+  const unaccented = stripVietnameseAccents(query);
   const stdLower = String(targetStandard || '').toLowerCase();
   const scored = KNOWLEDGE_BASE.map((doc) => {
     let score = doc.cropIds.includes(cropId) ? 2 : 0;
@@ -101,8 +111,13 @@ export function retrieveRelevantDocs(query = '', cropId = 'rice', topK = 3, targ
       score += 2;
     }
     for (const kw of doc.keywords || []) {
-      if (normalized.includes(String(kw).toLowerCase())) {
-        score += 5;
+      const kwLower = String(kw).toLowerCase();
+      const kwUnaccented = stripVietnameseAccents(kwLower);
+      if (
+        normalized.includes(kwLower) ||
+        (kwUnaccented.length >= 3 && unaccented.includes(kwUnaccented))
+      ) {
+        score += kwLower.includes(' ') ? 8 : 4;
       }
     }
     return { doc, score };
@@ -140,7 +155,16 @@ function buildLocalRagAnswer({
   docs,
 }) {
   const lower = String(question || '').toLowerCase();
-  if (!hasImage && question.trim().length < 18) {
+  const unaccented = stripVietnameseAccents(lower);
+  const topHasKeywordMatch = (docs[0]?.keywords || []).some((kw) => {
+    const kwLower = String(kw).toLowerCase();
+    const kwUnaccented = stripVietnameseAccents(kwLower);
+    return (
+      lower.includes(kwLower) ||
+      (kwUnaccented.length >= 3 && unaccented.includes(kwUnaccented))
+    );
+  });
+  if (!hasImage && question.trim().length < 18 && !topHasKeywordMatch) {
     return {
       answer: sanitizeExpertText(
         `Với ${cropName} khoảng ${cropAgeDays} ngày tuổi, để bắt đúng tình trạng ngoài ruộng, bạn kiểm tra giúp tôi 3 điểm sau:\n1. Vết bệnh hoặc sâu hại đang nằm ở lá gốc, ngọn non hay trên trái?\n2. Ba ngày vừa rồi ruộng có bị mưa ẩm kéo dài hay tưới vào chiều tối không?\n3. Đợt bón phân hoặc phun thuốc gần nhất bạn thực hiện cách đây mấy ngày?`

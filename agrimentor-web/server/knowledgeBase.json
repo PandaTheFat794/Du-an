@@ -102,12 +102,12 @@
   {
     "id": "GLOBALGAP-STANDARD",
     "cropIds": ["rice", "coffee", "durian", "dragonfruit", "pepper", "cashew", "rubber", "tea", "sweetpotato"],
-    "source": "GlobalG.A.P. / Rainforest Alliance / Fairtrade — Chuẩn xuất khẩu",
-    "version": "v2.2",
+    "source": "GlobalG.A.P. / EUDR / Rainforest Alliance / Fairtrade — Chuẩn xuất khẩu",
+    "version": "v2.3",
     "reviewer": "TS. Nguyễn Văn Nam (Hội đồng Nông học)",
-    "updatedAt": "2026-12-01",
-    "keywords": ["globalgap", "globalg.a.p", "rainforest", "fairtrade", "organic", "xuất khẩu", "eu", "nhật", "bảo hộ", "truy xuất 100%"],
-    "content": "Các tiêu chuẩn xuất khẩu (GlobalG.A.P., USDA/EU/JAS Organic, Rainforest Alliance, Fairtrade) yêu cầu đánh giá rủi ro đất và nước định kỳ, kiểm soát dư lượng MRL theo thị trường đích, vệ sinh cá nhân và bảo hộ lao động, tách biệt lô đạt chuẩn và không để lẫn bao bì sau thu hoạch."
+    "updatedAt": "2026-12-15",
+    "keywords": ["globalgap", "globalg.a.p", "eudr", "chống phá rừng", "dds", "rainforest", "fairtrade", "organic", "xuất khẩu", "eu", "nhật", "bảo hộ", "truy xuất 100%"],
+    "content": "Các tiêu chuẩn xuất khẩu (GlobalG.A.P., EUDR EU 2023/1115, USDA/EU/JAS Organic, Rainforest Alliance, Fairtrade) yêu cầu định vị tọa độ GPS/Polygon không phá rừng sau 31/12/2020 cùng hồ sơ DDS (đối với EUDR), đánh giá rủi ro đất và nước định kỳ, kiểm soát dư lượng MRL theo thị trường đích, vệ sinh cá nhân, bảo hộ lao động và tách biệt hoàn toàn lô hàng đạt chuẩn sau thu hoạch."
   },
   {
     "id": "LEVEL2-SAMPLING-GUIDE",

@@ -13,6 +13,7 @@ export const TARGET_STANDARD_OPTIONS = [
   'VietGAP (TCVN 11892-1:2026)',
   'ASEAN GAP',
   'GLOBALG.A.P.',
+  'EUDR (Chống phá rừng EU)',
   'Hữu cơ Việt Nam (TCVN 11041-2:2017)',
   'USDA Organic / EU Organic',
   'HACCP / ISO 22000',
@@ -983,6 +984,19 @@ export const STANDARD_GUIDES = {
       'Đăng ký lấy mẫu kiểm nghiệm Mức 2 (MRL + đất + nước) ít nhất 14 ngày trước xuất lô.',
       'Không sử dụng hoạt chất bị thị trường EU/Nhật hạn chế dù còn trong danh mục nội địa.',
       'Ghi nhật ký truy xuất đầy đủ từng lần bón phân, tưới nước, bao trái và thu hoạch.',
+    ],
+  },
+  'EUDR (Chống phá rừng EU)': {
+    badge: 'Xuất khẩu EU (EU 2023/1115)',
+    focus: 'Quy định chống phá rừng của Liên minh Châu Âu (EUDR) bắt buộc chứng minh vùng trồng không gây phá rừng sau mốc 31/12/2020, định vị tọa độ địa lý (GPS Polygon) và tuân thủ pháp luật đất đai nước sản xuất.',
+    requirements: [
+      'Định vị tọa độ địa lý (điểm GPS cho thửa < 4 ha, đa giác GPS Polygon cho thửa ≥ 4 ha) không chồng lấn đất rừng sau 31/12/2020.',
+      'Hồ sơ quyền sử dụng đất hợp pháp và tuyên bố thẩm định trách nhiệm giải trình (DDS) gắn theo từng lô xuất khẩu.',
+      'Tách biệt hoàn toàn lô hàng đạt chuẩn EUDR từ thu hoạch, sơ chế, lưu kho đến xuất khẩu sang thị trường EU.',
+    ],
+    stageTips: [
+      'Khai báo tọa độ GPS Polygon ngay tại Nhật ký canh tác / Hồ sơ vùng trồng trước khi thu hoạch.',
+      'Lưu chứng từ quyền sử dụng đất và tách riêng mã lô QR cho nông sản xuất khẩu EU (cà phê, cao su...).',
     ],
   },
   'Hữu cơ Việt Nam (TCVN 11041-2:2017)': {

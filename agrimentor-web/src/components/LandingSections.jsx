@@ -236,7 +236,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead, currentUse
             </p>
             <div className="space-y-2.5 pt-2">
               {[
-                'Chọn cây trồng & tiêu chuẩn mục tiêu (VietGAP, ASEAN GAP, GLOBALG.A.P.)',
+                'Chọn cây trồng & tiêu chuẩn mục tiêu (VietGAP, ASEAN GAP, GLOBALG.A.P., EUDR)',
                 'Ghi nhật ký phân bón, thuốc BVTV — tự động cảnh báo thuốc ngoài danh mục',
                 'Gặp ca bệnh khó hoặc rủi ro cao: bấm 1 chạm chuyển sang Chuyên gia thật',
               ].map((step, i) => (
@@ -936,6 +936,7 @@ export default function LandingSections({ onOpenPortal, onSubmitLead, currentUse
             <ul className="space-y-2 text-xs">
               <li>VietGAP (TCVN 11892-1:2026)</li>
               <li>GLOBALG.A.P. & ASEAN GAP</li>
+              <li>EUDR (Chống phá rừng EU)</li>
               <li>Nghị định 372/2026/NĐ-CP</li>
               <li>TCVN 12850:2019</li>
             </ul>

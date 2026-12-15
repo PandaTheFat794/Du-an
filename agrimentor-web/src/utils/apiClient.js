@@ -1,4 +1,5 @@
 const TOKEN_KEY = 'agrimentor_v2_token';
+const API_BASE = (import.meta.env?.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
 
 export function getAuthToken() {
   try {
@@ -37,7 +38,8 @@ export async function apiRequest(
   }
 
   try {
-    const response = await fetch(path, {
+    const targetUrl = /^https?:\/\//i.test(path) ? path : `${API_BASE}${path}`;
+    const response = await fetch(targetUrl, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,

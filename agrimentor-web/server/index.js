@@ -261,9 +261,12 @@ const PLAN_ROLES = {
 };
 
 export function createApiServer({
-  dbPath = DEFAULT_DB_PATH,
+  dbPath = process.env.AGRIMENTOR_DB_PATH || DEFAULT_DB_PATH,
   aiBasicDailyLimit = Number(process.env.AGRIMENTOR_AI_BASIC_DAILY_LIMIT) || 5,
 } = {}) {
+  if (dbPath && dbPath !== ':memory:') {
+    fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  }
   const db = createDatabase(dbPath);
   seedDatabase(db, false);
 

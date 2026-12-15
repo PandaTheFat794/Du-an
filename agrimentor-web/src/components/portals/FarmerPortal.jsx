@@ -35,6 +35,7 @@ import {
   Loader2,
   Info,
   Sparkles,
+  Sprout,
   ChevronRight,
   ShieldAlert,
 } from 'lucide-react';

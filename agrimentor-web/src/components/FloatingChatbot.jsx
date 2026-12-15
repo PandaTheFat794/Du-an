@@ -13,10 +13,13 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { BANNED_OR_RISKY_KEYWORDS, PILOT_CROPS } from '../data/mockData';
+import {
+  PILOT_CROPS,
+  matchBannedChemical,
+  buildBannedRefusalMessage,
+} from '../data/mockData';
 import {
   calculateDaysBetween,
-  detectRiskyMaterial,
   getLatestSprayPhiStatus,
 } from '../utils/demoStore';
 
@@ -183,6 +186,7 @@ export default function FloatingChatbot({
               text: cleanExpertDisplay(apiRes.answer),
               source: apiRes.source,
               isRisky: apiRes.isRisky,
+              blocked: Boolean(apiRes.blocked || apiRes.mode === 'safety-guardrail'),
               mode: apiRes.mode,
             },
           ]);
@@ -191,16 +195,18 @@ export default function FloatingChatbot({
       }
 
       // Fallback offline when backend is unreachable
-      const riskyKeyword = detectRiskyMaterial(queryText, BANNED_OR_RISKY_KEYWORDS);
+      const bannedMatch = matchBannedChemical(queryText);
       let aiText = '';
       let source = 'AgriMentor · Hỏi đáp Cơ bản';
       let isRisky = false;
-      const mode = riskyKeyword ? 'safety-guardrail' : 'basic-guest';
+      let blocked = false;
+      const mode = bannedMatch ? 'safety-guardrail' : 'basic-guest';
 
-      if (riskyKeyword) {
-        aiText = `Bạn tuyệt đối không dùng "${riskyKeyword}" cho vườn đang canh tác theo chuẩn VietGAP/GAP. Hoạt chất này nằm trong nhóm cấm hoặc ngoài danh mục được phép, nếu phun sẽ làm rớt kiểm định dư lượng MRL và khóa mã QR lô hàng.\n\nBạn chuyển sang dùng bẫy dính vàng hoặc chế phẩm sinh học trong danh mục (Bt, nấm xanh Metarhizium hoặc dầu Neem).`;
-        source = 'TCVN 11892-1:2026 · Mục 4.6 (Chặn vật tư cấm)';
+      if (bannedMatch) {
+        aiText = buildBannedRefusalMessage(bannedMatch);
+        source = `Danh mục hóa chất cấm (${bannedMatch.item.legalBasis})`;
         isRisky = true;
+        blocked = true;
       } else {
         aiText =
           'Ở chế độ Cơ bản, tôi hỗ trợ giải đáp nhanh về tiêu chuẩn VietGAP 2026, thời gian cách ly PHI và kiểm tra vật tư cấm. Hãy mở mục Tư vấn chuyên sâu (M1/M4) để được tư vấn theo tuổi cây, phân tích ảnh lá bệnh và kết nối Chuyên gia thật.';
@@ -209,7 +215,7 @@ export default function FloatingChatbot({
       await waitMinThinking();
       setMessages((prev) => [
         ...prev,
-        { role: 'ai', text: cleanExpertDisplay(aiText), source, isRisky, mode },
+        { role: 'ai', text: cleanExpertDisplay(aiText), source, isRisky, blocked, mode },
       ]);
     } finally {
       setAiThinking(false);
@@ -250,7 +256,7 @@ export default function FloatingChatbot({
     if (mode === 'gemini-rag') return { label: 'Chuyên gia số RAG', cls: 'bg-emerald-100 text-emerald-800' };
     if (mode === 'basic-guest') return { label: 'Chế độ Cơ bản', cls: 'bg-slate-200 text-slate-700' };
     if (mode === 'basic-limit') return { label: 'Hết lượt Cơ bản', cls: 'bg-amber-100 text-amber-800' };
-    if (mode === 'safety-guardrail') return { label: 'Cảnh báo an toàn', cls: 'bg-rose-100 text-rose-800' };
+    if (mode === 'safety-guardrail') return { label: 'Bị cấm · Từ chối trả lời', cls: 'bg-rose-200/80 text-rose-900' };
     return { label: 'Kho tri thức cục bộ', cls: 'bg-amber-100 text-amber-800' };
   };
 
@@ -377,6 +383,8 @@ export default function FloatingChatbot({
                     className={`max-w-[90%] rounded-2xl p-3 text-xs sm:text-[13px] space-y-1.5 ${
                       m.role === 'user'
                         ? 'ml-auto bg-[#1B873F] text-white'
+                        : m.mode === 'safety-guardrail' || m.blocked
+                        ? 'border border-rose-300 bg-rose-50 text-rose-950'
                         : 'bg-slate-100 text-slate-800'
                     }`}
                   >
@@ -391,7 +399,13 @@ export default function FloatingChatbot({
                       {m.role === 'ai' ? cleanExpertDisplay(m.text) : m.text}
                     </p>
                     {m.source && (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[10px] font-semibold text-emerald-800">
+                      <div
+                        className={`flex flex-wrap items-center gap-1.5 pt-0.5 text-[10px] font-semibold ${
+                          m.mode === 'safety-guardrail' || m.blocked
+                            ? 'text-rose-800'
+                            : 'text-emerald-800'
+                        }`}
+                      >
                         <span>Nguồn: {m.source}</span>
                         {badge && (
                           <span className={`rounded-full px-2 py-0.5 font-bold ${badge.cls}`}>

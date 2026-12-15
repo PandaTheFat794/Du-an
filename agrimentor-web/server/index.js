@@ -11,8 +11,26 @@ import {
   DEFAULT_DB_PATH,
 } from './db.js';
 import { askAgriMentorAi, getKnowledgeBase, upsertKnowledgeDoc } from './ragService.js';
+import { BANNED_CHEMICALS_CATALOG, matchBannedChemical } from '../src/data/bannedChemicals.js';
 
 const __serverDir = path.dirname(fileURLToPath(import.meta.url));
+const DIST_DIR = path.resolve(__serverDir, '..', 'dist');
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.json': 'application/json; charset=utf-8',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
+};
 const ENV_PATH = path.resolve(__serverDir, '..', '.env');
 if (fs.existsSync(ENV_PATH)) {
   const lines = fs.readFileSync(ENV_PATH, 'utf8').split(/\r?\n/);
@@ -295,7 +313,13 @@ export function createApiServer({
     try {
       // 1. Health check
       if (req.method === 'GET' && pathname === '/api/health') {
-        sendJson(res, 200, { ok: true, db: 'sqlite', dbPath });
+        sendJson(res, 200, {
+          ok: true,
+          db: 'sqlite',
+          dbPath,
+          geminiConfigured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
+          geminiModel: (process.env.GEMINI_MODEL || '').trim() || 'gemini-3.8-flash',
+        });
         return;
       }
 
@@ -369,7 +393,13 @@ export function createApiServer({
         return;
       }
 
-      // 4b. Subscription Plan (Demo mode instant switch)
+      // 4b. Public Banned Chemicals Catalog
+      if (req.method === 'GET' && pathname === '/api/banned-chemicals') {
+        sendJson(res, 200, { items: BANNED_CHEMICALS_CATALOG });
+        return;
+      }
+
+      // 4c. Subscription Plan (Demo mode instant switch)
       if (req.method === 'PUT' && pathname === '/api/me/plan') {
         const user = requireAuth(req, res);
         if (!user) return;
@@ -781,6 +811,12 @@ export function createApiServer({
         }
         const id = `LOG-${Date.now().toString().slice(-6)}`;
         const createdAt = body.createdAt || `${body.date} 08:00`;
+        const bannedCheck = matchBannedChemical(`${body.material || ''} ${body.note || ''}`);
+        const resolvedWarning =
+          body.warning ||
+          (bannedCheck
+            ? `Phát hiện vật tư rủi ro/cấm: ${bannedCheck.item.name} (${bannedCheck.item.legalBasis})`
+            : null);
         db.prepare(`
           INSERT INTO farming_logs (id, user_id, farm_id, date, type, material, phi_days, note, image_data_url, warning, created_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -794,7 +830,7 @@ export function createApiServer({
           Number(body.phiDays) || 0,
           String(body.note || '').trim(),
           body.imageDataUrl || null,
-          body.warning || null,
+          resolvedWarning,
           createdAt
         );
         sendJson(res, 201, {
@@ -807,7 +843,7 @@ export function createApiServer({
             phiDays: Number(body.phiDays) || 0,
             note: String(body.note || '').trim(),
             imageDataUrl: body.imageDataUrl || null,
-            warning: body.warning || null,
+            warning: resolvedWarning,
             createdAt,
           },
         });
@@ -852,6 +888,12 @@ export function createApiServer({
           prevPhiDays: Number(existing.phi_days) || 0,
           prevNote: existing.note || '',
         });
+        const bannedCheck = matchBannedChemical(`${body.material || ''} ${body.note || ''}`);
+        const resolvedWarning =
+          body.warning ||
+          (bannedCheck
+            ? `Phát hiện vật tư rủi ro/cấm: ${bannedCheck.item.name} (${bannedCheck.item.legalBasis})`
+            : null);
         db.prepare(`
           UPDATE farming_logs
           SET date = ?, type = ?, material = ?, phi_days = ?, note = ?, warning = ?, updated_at = ?, edit_history_json = ?
@@ -862,7 +904,7 @@ export function createApiServer({
           String(body.material).trim(),
           Number(body.phiDays) || 0,
           String(body.note || '').trim(),
-          body.warning || null,
+          resolvedWarning,
           nowIso,
           JSON.stringify(history),
           id
@@ -877,7 +919,7 @@ export function createApiServer({
             phiDays: Number(body.phiDays) || 0,
             note: String(body.note || '').trim(),
             imageDataUrl: existing.image_data_url || null,
-            warning: body.warning || null,
+            warning: resolvedWarning,
             createdAt: existing.created_at,
             updatedAt: nowIso,
             editHistory: history,
@@ -1787,6 +1829,59 @@ export function createApiServer({
         return;
       }
 
+      if (
+        (req.method === 'GET' || req.method === 'HEAD') &&
+        !pathname.startsWith('/api/') &&
+        fs.existsSync(DIST_DIR)
+      ) {
+        let decodedPath = pathname;
+        try {
+          decodedPath = decodeURIComponent(pathname);
+        } catch {
+          sendJson(res, 400, { error: 'Đường dẫn không hợp lệ.' });
+          return;
+        }
+        const relPath = decodedPath.replace(/^\/+/, '');
+        const targetPath = path.resolve(DIST_DIR, relPath);
+        if (targetPath !== DIST_DIR && !targetPath.startsWith(DIST_DIR + path.sep)) {
+          sendJson(res, 403, { error: 'Truy cập bị từ chối.' });
+          return;
+        }
+
+        let fileToServe = null;
+        if (relPath && fs.existsSync(targetPath) && fs.statSync(targetPath).isFile()) {
+          fileToServe = targetPath;
+        } else if (!path.extname(decodedPath)) {
+          const indexPath = path.join(DIST_DIR, 'index.html');
+          if (fs.existsSync(indexPath) && fs.statSync(indexPath).isFile()) {
+            fileToServe = indexPath;
+          }
+        }
+
+        if (fileToServe) {
+          const ext = path.extname(fileToServe).toLowerCase();
+          const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+          const cacheControl =
+            ext === '.html'
+              ? 'no-cache'
+              : pathname.startsWith('/assets/')
+              ? 'public, max-age=31536000, immutable'
+              : 'public, max-age=3600';
+          const content = fs.readFileSync(fileToServe);
+          res.writeHead(200, {
+            'Content-Type': contentType,
+            'Content-Length': content.length,
+            'Cache-Control': cacheControl,
+          });
+          if (req.method === 'HEAD') {
+            res.end();
+          } else {
+            res.end(content);
+          }
+          return;
+        }
+      }
+
       sendJson(res, 404, { error: 'Endpoint không tồn tại.' });
     } catch (err) {
       sendJson(res, 500, { error: err?.message || 'Lỗi máy chủ nội bộ.' });
@@ -1809,8 +1904,9 @@ const isMainModule =
 
 if (isMainModule) {
   const port = Number(process.env.PORT) || 4000;
+  const host = process.env.HOST || '0.0.0.0';
   const server = createApiServer();
-  server.listen(port, '127.0.0.1', () => {
-    console.log(`AgriMentor API & SQLite running at http://127.0.0.1:${port}`);
+  server.listen(port, host, () => {
+    console.log(`AgriMentor Web & API running at http://${host}:${port}`);
   });
 }

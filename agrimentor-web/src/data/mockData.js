@@ -1,4 +1,19 @@
 import { hashPassword } from '../utils/demoStore.js';
+import {
+  BANNED_CHEMICALS_CATALOG,
+  BANNED_CHEMICAL_GROUPS,
+  BANNED_OR_RISKY_KEYWORDS,
+  matchBannedChemical,
+  buildBannedRefusalMessage,
+} from './bannedChemicals.js';
+
+export {
+  BANNED_CHEMICALS_CATALOG,
+  BANNED_CHEMICAL_GROUPS,
+  BANNED_OR_RISKY_KEYWORDS,
+  matchBannedChemical,
+  buildBannedRefusalMessage,
+};
 
 const getOffsetIsoDate = (daysAgo) => {
   const d = new Date();
@@ -527,17 +542,6 @@ export const PILOT_CROPS = [
       },
     ],
   },
-];
-
-export const BANNED_OR_RISKY_KEYWORDS = [
-  'phân chuồng tươi',
-  'phân tươi',
-  'paraquat',
-  'glyphosate',
-  'chlorpyrifos',
-  'fipronil',
-  'carbofuran',
-  'thuốc cấm',
 ];
 
 export const EXPERT_CATEGORIES = [
@@ -1232,3 +1236,301 @@ export const applyDiscount = (base, pct) =>
   Math.round((Number(base) * (100 - (Number(pct) || 0))) / 100);
 
 export const formatVnd = (n) => `${Number(n || 0).toLocaleString('vi-VN')}đ`;
+
+export const FARMING_METHOD_GUIDES = [
+  {
+    id: 'bon-lot',
+    category: 'fertilizer',
+    categoryLabel: 'Phương pháp bón phân',
+    name: 'Bón lót cải tạo đất (hữu cơ hoai + lân)',
+    logTypes: ['fertilizer'],
+    standard: 'VietGAP (TCVN 11892-1:2026) · Hữu cơ',
+    summary: 'Bổ sung mùn, vi sinh vật có ích và lân trước khi xuống giống giúp đất tơi xốp, bộ rễ phát triển khỏe ngay từ đầu vụ.',
+    timing: 'Thực hiện khi làm đất lên luống (trước gieo/trồng 5–7 ngày).',
+    defaultMaterial: 'Phân hữu cơ vi sinh hoai mục + Super Lân',
+    defaultDosage: '1.500–2.000 kg hữu cơ + 250 kg lân/ha',
+    defaultNote: 'Cày vùi đều vào đất trước khi lên luống 5 ngày; kết hợp chế phẩm Trichoderma.',
+    steps: [
+      'Cày phơi ải đất 7–10 ngày để cắt nguồn nấm bệnh tồn dư từ vụ trước.',
+      'Rải đều phân hữu cơ đã ủ hoai hoàn toàn kết hợp phân lân và nấm đối kháng Trichoderma lên mặt luống.',
+      'Xới trộn đều xuống tầng đất mặt sâu 15–20 cm, tránh để phân lộ thiên bị rửa trôi.',
+      'Tưới giữ ẩm nhẹ trước khi xuống giống 3–5 ngày để hệ vi sinh hoạt động ổn định.',
+    ],
+    safetyTips: [
+      'Tuyệt đối không dùng phân chuồng tươi chưa ủ hoai (vi phạm điểm liệt TCVN 11892-1:2026).',
+      'Lưu giữ hóa đơn hoặc nhật ký ủ phân hữu cơ để phục vụ Sơ kiểm Mức 1.',
+    ],
+    keywords: ['bón lót', 'bon lot', 'cải tạo đất', 'hữu cơ hoai', 'trichoderma', 'lân'],
+  },
+  {
+    id: 'bon-thuc-ranh',
+    category: 'fertilizer',
+    categoryLabel: 'Phương pháp bón phân',
+    name: 'Bón thúc theo rãnh / hốc và vùi lấp',
+    logTypes: ['fertilizer'],
+    standard: 'VietGAP · GLOBALG.A.P.',
+    summary: 'Đưa dinh dưỡng tập trung vào vùng rễ hoạt động, hạn chế thất thoát đạm do bay hơi hoặc rửa trôi khi gặp mưa.',
+    timing: 'Giai đoạn cây đẻ nhánh, ra hoa, đậu quả hoặc nuôi trái non.',
+    defaultMaterial: 'NPK cân đối + Kali sunphat (trong danh mục)',
+    defaultDosage: '80–120 kg/ha/đợt',
+    defaultNote: 'Rạch rãnh cách gốc 15–20 cm theo mép tán, rải phân rồi lấp đất và tưới ẩm nhẹ.',
+    steps: [
+      'Làm sạch cỏ dại quanh vùng tán rễ trước khi bón để tránh cạnh tranh dinh dưỡng.',
+      'Xới rãnh sâu 5–8 cm hoặc đào 3–4 hốc xung quanh hình chiếu mép tán cây (tránh sát gốc).',
+      'Rải đúng liều lượng phân theo khuyến cáo giai đoạn sinh trưởng, không vượt ngưỡng đạm.',
+      'Lấp kín đất ngay sau khi bón và tưới nước đủ ẩm giúp phân tan đều.',
+    ],
+    safetyTips: [
+      'Không bón thúc đạm muộn sát ngày thu hoạch để tránh tích tụ nitrat và dễ phát sinh sâu bệnh.',
+      'Không bón khi trời sắp mưa to để tránh rửa trôi vào nguồn nước tưới.',
+    ],
+    keywords: ['bón thúc', 'bon thuc', 'theo rãnh', 'theo hốc', 'vùi lấp', 'mép tán'],
+  },
+  {
+    id: 'tuoi-nho-giot-fertigation',
+    category: 'fertilizer',
+    categoryLabel: 'Phương pháp bón phân',
+    name: 'Bón hòa nước tưới nhỏ giọt (Fertigation)',
+    logTypes: ['fertilizer'],
+    standard: 'GLOBALG.A.P. · ASEAN GAP',
+    summary: 'Hòa tan phân chuyên dụng qua hệ thống tưới nhỏ giọt giúp cây hấp thu chính xác từng ngày, tiết kiệm 25–35% phân bón.',
+    timing: 'Áp dụng cho cây ăn quả, rau màu, cà phê hoặc nhà màng có hệ thống nhỏ giọt.',
+    defaultMaterial: 'Phân NPK hòa tan hoàn toàn + Canxi-Bo',
+    defaultDosage: '15–25 kg/ha/lần tưới (nồng độ 1–2‰)',
+    defaultNote: 'Chạy nước sạch 10 phút đầu, châm phân 25 phút và xả nước sạch 10 phút cuối để thông đầu nhỏ giọt.',
+    steps: [
+      'Kiểm tra độ sạch bồn pha và bộ lọc đĩa/lưới tránh nghẹt béc nhỏ giọt.',
+      'Vận hành bơm nước sạch 10 phút đầu để làm ẩm đều vùng rễ.',
+      'Mở van châm phân đã hòa tan hoàn toàn (kiểm tra EC/pH dung dịch đạt chuẩn cây trồng).',
+      'Kết thúc bằng 10–15 phút xả nước sạch nhằm rửa trôi cặn phân còn đọng trong đường ống.',
+    ],
+    safetyTips: [
+      'Không trộn chung Canxi với phân chứa Lân hoặc Sunphat trong cùng một bồn pha để tránh kết tủa.',
+      'Đảm bảo nguồn nước tưới đạt QCVN 08:2023/BTNMT và ghi lưu lượng/thời gian vào nhật ký.',
+    ],
+    keywords: ['fertigation', 'hòa nước', 'nhỏ giọt', 'châm phân', 'tưới phân'],
+  },
+  {
+    id: 'phun-phan-bon-la',
+    category: 'fertilizer',
+    categoryLabel: 'Phương pháp bón phân',
+    name: 'Phun phân bón lá trung vi lượng',
+    logTypes: ['fertilizer'],
+    standard: 'VietGAP · ASEAN GAP',
+    summary: 'Bổ sung nhanh Canxi, Bo, Magie, Kẽm qua khí khổng lá giúp chống rụng hoa/trái non và khắc phục nhanh triệu chứng thiếu vi lượng.',
+    timing: 'Phun vào sáng sớm hoặc chiều mát khi trời lặng gió, giai đoạn ra hoa – nuôi quả.',
+    defaultMaterial: 'Phân bón lá Canxi-Bo + Trung vi lượng chelate',
+    defaultDosage: '20–25 ml / bình 16 lít',
+    defaultNote: 'Phun ướt đều hai mặt lá lúc chiều mát, không pha chung thuốc BVTV khi chưa thử tương thích.',
+    steps: [
+      'Pha đúng nồng độ khuyến cáo trên bao bì vào nước sạch, khuấy tan đều.',
+      'Chọn thời điểm sáng sớm (6–8h) hoặc chiều mát (16–18h) khi khí khổng mở và tránh nắng gắt.',
+      'Phun sương mịn phủ đều hai mặt lá, đặc biệt mặt dưới lá non.',
+      'Vệ sinh bình phun sạch sẽ sau khi dùng và ghi rõ tên sản phẩm vào nhật ký.',
+    ],
+    safetyTips: [
+      'Tránh phun khi nhiệt độ > 33°C hoặc sắp có mưa trong vòng 4 giờ.',
+      'Kiểm tra nhãn để chắc chắn sản phẩm thuộc danh mục phân bón được phép lưu hành tại Việt Nam.',
+    ],
+    keywords: ['phun lá', 'phân bón lá', 'vi lượng', 'canxi bo', 'trung vi lượng'],
+  },
+  {
+    id: 'bon-vai-theo-hang',
+    category: 'fertilizer',
+    categoryLabel: 'Phương pháp bón phân',
+    name: 'Bón vãi đều theo hàng / theo tán cây',
+    logTypes: ['fertilizer'],
+    standard: 'SRP · VietGAP',
+    summary: 'Phân bố đều phân hạt trên mặt ruộng lúa hoặc theo băng hàng cây màu, kết hợp kiểm soát mực nước hoặc xới nhẹ giữ phân.',
+    timing: 'Các đợt bón thúc lúa (đẻ nhánh, đón đòng) hoặc rau màu trồng hàng dày.',
+    defaultMaterial: 'NPK vi sinh + Kali cân đối (trong danh mục)',
+    defaultDosage: '100–150 kg/ha',
+    defaultNote: 'Giữ mực nước ruộng nông 3–5 cm khi bón trên lúa; không tháo nước ra kênh trong 3 ngày sau bón.',
+    steps: [
+      'Kiểm tra bảng so màu lá (LCC) hoặc tình trạng sinh trưởng để chốt lượng phân phù hợp.',
+      'Với ruộng lúa, điều chỉnh mực nước nông 3–5 cm; với cây trồng cạn, làm ẩm mặt đất trước khi rải.',
+      'Chia lượng phân theo từng ô ruộng/hàng và rải đều tay, tránh tụ cục gây cháy lá.',
+      'Khép cống giữ nước tối thiểu 3–5 ngày sau bón để cây hấp thu hết, tránh ô nhiễm nguồn nước.',
+    ],
+    safetyTips: [
+      'Không vãi phân khi mặt lá còn ướt sương để tránh hạt phân dính gây cháy lá.',
+      'Ghi lại chính xác lượng phân quy đổi kg/ha để đối chiếu định mức SRP/VietGAP.',
+    ],
+    keywords: ['bón vãi', 'bon vai', 'theo hàng', 'tán cây', 'đón đòng', 'bảng so màu'],
+  },
+  {
+    id: 'awd',
+    category: 'cultivation',
+    categoryLabel: 'Phương pháp canh tác',
+    name: 'Tưới ngập khô xen kẽ (AWD — Giảm phát thải)',
+    logTypes: ['water'],
+    standard: 'SRP · Đề án 1 triệu ha Lúa chất lượng cao',
+    summary: 'Điều tiết nước theo chu kỳ ngập nông – rút khô bằng ống quan trắc mực nước, giúp rễ ăn sâu, cứng cây, giảm đổ ngã và giảm 30–40% khí metan (CH4).',
+    timing: 'Từ 15 ngày sau sạ đến trước thu hoạch 10 ngày (trừ giai đoạn làm đòng – trổ bông giữ ẩm/ngập nông).',
+    defaultMaterial: 'Tưới ngập khô xen kẽ AWD (nguồn nước QCVN 08-MT)',
+    defaultDosage: 'Rút xuống -12 đến -15 cm so với mặt ruộng',
+    defaultNote: 'Đo mực nước bằng ống AWD đặt tại ruộng; khi tụt xuống -15 cm thì bơm vào 3–5 cm.',
+    steps: [
+      'Chôn ống nhựa đục lỗ (ống đo AWD) sâu 20 cm tại điểm đại diện trong ruộng lúa.',
+      'Giữ mực nước nông 3–5 cm giai đoạn mới sạ và khi bón phân, sau đó để nước rút tự nhiên.',
+      'Theo dõi mực nước trong ống: khi mực nước rút xuống -15 cm dưới mặt ruộng, tiến hành bơm cấp lại lên 3–5 cm.',
+      'Giai đoạn lúa trổ bông (±1 tuần) luôn giữ lớp nước nông 3–5 cm; rút cạn hẳn trước thu hoạch 10 ngày.',
+    ],
+    safetyTips: [
+      'Nguồn nước bơm vào phải đạt QCVN 08:2023/BTNMT, không dùng nước thải chưa xử lý.',
+      'Nhập số đo mực nước cm vào mục Mực nước AWD trên nhật ký để tính điểm giảm phát thải.',
+    ],
+    keywords: ['awd', 'ngập khô xen kẽ', 'rút nước', 'giảm phát thải', 'ống đo', 'metan'],
+  },
+  {
+    id: 'sa-hang-thua',
+    category: 'cultivation',
+    categoryLabel: 'Phương pháp canh tác',
+    name: 'Sạ hàng mật độ thưa (< 70 kg/ha) & xử lý giống',
+    logTypes: ['seed'],
+    standard: 'SRP · VietGAP (TCVN 11892-1:2026)',
+    summary: 'Giảm lượng giống xuống dưới 70 kg/ha bằng máy sạ hàng/sạ cụm giúp ruộng thông thoáng, hạn chế sâu bệnh và giảm nhu cầu phân đạm.',
+    timing: 'Đầu vụ ngay sau làm đất bằng phẳng và rãnh thoát phèn/nước tốt.',
+    defaultMaterial: 'Giống xác nhận (≤ 65 kg/ha, có hóa đơn đại lý)',
+    defaultDosage: '60–68 kg/ha',
+    defaultNote: 'Xử lý hạt giống trước khi ngâm ủ; sạ hàng/sạ cụm khoảng cách đều và giữ hóa đơn giống.',
+    steps: [
+      'Chọn giống cấp xác nhận rõ nguồn gốc, tỷ lệ nảy mầm ≥ 85% và lưu lại hóa đơn mua giống.',
+      'Làm phẳng mặt ruộng và đánh rãnh thoát nước xung quanh trước khi sạ.',
+      'Ngâm ủ hạt giống đúng nhiệt độ, sau đó căn chỉnh trống sạ hàng/máy sạ cụm ở mức ≤ 70 kg/ha.',
+      'Ghi lại mã lô giống, hóa đơn và số kg/ha thực tế vào nhật ký ngay trong ngày xuống giống.',
+    ],
+    safetyTips: [
+      'Lượng giống > 70 kg/ha sẽ bị hệ thống cảnh báo vượt ngưỡng chuẩn SRP.',
+      'Không lấy giống trôi nổi không hóa đơn vì ảnh hưởng tiêu chí truy xuất nguồn gốc Mức 1.',
+    ],
+    keywords: ['sạ hàng', 'sạ thưa', 'sa hang', 'xử lý giống', 'mật độ', '70 kg', 'xuống giống'],
+  },
+  {
+    id: 'ipm-sinh-hoc',
+    category: 'cultivation',
+    categoryLabel: 'Phương pháp canh tác',
+    name: 'Quản lý dịch hại tổng hợp (IPM) & chế phẩm sinh học',
+    logTypes: ['pesticide'],
+    standard: 'VietGAP · GLOBALG.A.P. · ASEAN GAP',
+    summary: 'Ưu tiên biện pháp canh tác, bẫy sinh học và chế phẩm vi sinh (Bt, nấm xanh, dầu khoáng) dựa trên ngưỡng gây hại, chỉ dùng thuốc hóa học trong danh mục khi thật sự cần.',
+    timing: 'Kiểm tra đồng ruộng định kỳ 2 lần/tuần; chỉ phun cục bộ khi sâu bệnh vượt ngưỡng kinh tế.',
+    defaultMaterial: 'Chế phẩm sinh học Bt (Bacillus thuringiensis)',
+    defaultDosage: '20 ml / bình 16L',
+    defaultNote: 'Kiểm tra ngưỡng sâu bệnh trước khi phun; sử dụng đầy đủ đồ bảo hộ (PPE) và cắm biển báo cách ly PHI.',
+    steps: [
+      'Thăm đồng 5 điểm chéo góc để xác định đúng đối tượng dịch hại và mật độ thiên địch.',
+      'Áp dụng biện pháp cơ học/sinh học trước (ngắt ổ trứng, treo bẫy dính vàng/pheromone, tỉa lá bệnh).',
+      'Khi vượt ngưỡng gây hại, chọn thuốc sinh học/thuốc trong Danh mục được phép có PHI ngắn và pha đúng liều bằng bình riêng sạch.',
+      'Trang bị đầy đủ bảo hộ PPE khi phun, cắm biển cảnh báo tại bờ ruộng và thu gom vỏ bao bì vào bể chứa có nắp khóa.',
+    ],
+    safetyTips: [
+      'Cấm tuyệt đối Chlorpyrifos, Carbofuran, Paraquat, Glyphosate, Fipronil và thuốc ngoài danh mục.',
+      'Hệ thống tự động khóa ghi Thu hoạch và khóa xuất mã QR cho đến khi đủ số ngày cách ly PHI.',
+    ],
+    keywords: ['ipm', 'sinh học', 'bt', 'bacillus', 'bẫy dính', 'thiên địch', 'phòng trừ tổng hợp', 'dịch hại'],
+  },
+  {
+    id: 'tia-canh-bao-trai',
+    category: 'cultivation',
+    categoryLabel: 'Phương pháp canh tác',
+    name: 'Tỉa cành tạo tán, làm giàn & bao trái',
+    logTypes: ['water'],
+    standard: 'VietGAP · GLOBALG.A.P.',
+    summary: 'Tạo độ thông thoáng tán cây giúp ánh sáng phân bố đều, giảm ẩm độ gây nấm bệnh (thán thư, sương mai, ruồi đục quả) và nâng tỷ lệ trái loại 1.',
+    timing: 'Giai đoạn phát triển thân lá (tuần 2–3 cây dây leo) hoặc sau đậu trái non 20–30 ngày (cây ăn quả).',
+    defaultMaterial: 'Tỉa cành tạo tán & bao trái bằng túi chuyên dụng',
+    defaultDosage: '1 túi / quả đạt chuẩn kích thước',
+    defaultNote: 'Khử trùng kéo cắt bằng cồn 70° giữa các gốc; phun phòng nấm/rệp nhẹ trước khi bao trái.',
+    steps: [
+      'Loại bỏ cành vượt, cành tăm, lá già sát gốc và quả dị dạng để tập trung dinh dưỡng.',
+      'Khử trùng dụng cụ cắt tỉa giữa các cây hoặc giữa các lô để tránh lây lan virus/nấm bệnh.',
+      'Xử lý phòng trừ rệp sáp và nấm bệnh bằng chế phẩm sinh học 2–3 ngày trước khi bao trái.',
+      'Dùng túi bao chuyên dụng buộc kín cuống (chừa lỗ thoát ẩm đáy túi) và ghi ngày bao trái vào nhật ký.',
+    ],
+    safetyTips: [
+      'Không vứt cành lá bệnh xuống mương nước tưới; gom tiêu hủy đúng quy định.',
+      'Tháo túi trước thu hoạch theo đúng lịch để màu sắc quả đạt chuẩn xuất khẩu.',
+    ],
+    keywords: ['tỉa cành', 'tạo tán', 'làm giàn', 'bao trái', 'tia canh', 'xiết nước', 'xử lý ra hoa'],
+  },
+  {
+    id: 'thu-hoach-sach',
+    category: 'cultivation',
+    categoryLabel: 'Phương pháp canh tác',
+    name: 'Thu hoạch chọn chín, tách lô & sơ chế sạch',
+    logTypes: ['harvest'],
+    standard: 'HACCP / ISO 22000 · GLOBALG.A.P. · EUDR',
+    summary: 'Thu hái đúng độ chín sinh lý trong điều kiện đủ thời gian cách ly PHI, dùng dụng cụ sạch tách biệt từng lô để tránh nhiễm chéo và bảo đảm truy xuất.',
+    timing: 'Vào sáng sớm hoặc chiều mát khi đủ 100% thời gian cách ly PHI của lần phun cuối.',
+    defaultMaterial: 'Thu hoạch tách lô chuẩn (dụng cụ sạch, khay đạt chuẩn)',
+    defaultDosage: 'Đủ 100% PHI · Phân lô riêng theo mã PUC',
+    defaultNote: 'Vệ sinh rổ/thùng thu hoạch, không để nông sản tiếp xúc trực tiếp đất trần; gắn thẻ mã lô ngay tại vườn.',
+    steps: [
+      'Kiểm tra trạng thái PHI trên nhật ký (phải đạt Đạt cách ly) và vệ sinh sạch tay, kéo, rổ/sọt chứa.',
+      'Thu hái vào lúc sáng sớm hoặc chiều mát, loại bỏ ngay trái sâu bệnh hoặc dập nát riêng ra thùng phụ.',
+      'Đặt nông sản trên bạt/pallet sạch — tuyệt đối không đặt trực tiếp lên đất trần.',
+      'Đóng gói tách biệt theo từng mã lô thu hoạch (Lot ID) và gắn tem QR truy xuất nguồn gốc.',
+    ],
+    safetyTips: [
+      'Không trộn lẫn nông sản từ vùng chưa đạt sơ kiểm hoặc ngoài vùng EUDR vào cùng lô hàng.',
+      'Chỉ mở khóa xuất mã QR khi đạt đủ 4 điều kiện an toàn ở Sơ kiểm Mức 1.',
+    ],
+    keywords: ['thu hoạch', 'tách lô', 'sơ chế', 'chọn chín', 'hái chọn', 'đóng gói', 'rửa sạch'],
+  },
+];
+
+export const findMethodGuide = (methodText = '', fallbackText = '') => {
+  const primary = String(methodText || '').trim().toLowerCase();
+  const secondary = String(fallbackText || '').trim().toLowerCase();
+  if (!primary && !secondary) return null;
+
+  if (primary) {
+    const exact = FARMING_METHOD_GUIDES.find(
+      (g) =>
+        g.id.toLowerCase() === primary ||
+        g.name.toLowerCase() === primary ||
+        primary.includes(g.name.toLowerCase()) ||
+        g.name.toLowerCase().includes(primary)
+    );
+    if (exact) return exact;
+
+    const byKeywordPrimary = FARMING_METHOD_GUIDES.find((g) =>
+      (g.keywords || []).some((kw) => primary.includes(kw))
+    );
+    if (byKeywordPrimary) return byKeywordPrimary;
+  }
+
+  if (secondary) {
+    const byKeywordSecondary = FARMING_METHOD_GUIDES.find((g) =>
+      (g.keywords || []).some((kw) => secondary.includes(kw))
+    );
+    if (byKeywordSecondary) return byKeywordSecondary;
+  }
+
+  return null;
+};
+
+export const extractLogMethod = (logItem) => {
+  if (!logItem) return null;
+  const noteText = String(logItem.note || '');
+  const match = noteText.match(/Phương pháp:\s*([^|—\n]+)/i);
+  if (match && match[1]?.trim()) {
+    const methodName = match[1].trim();
+    const guide = findMethodGuide(methodName, `${logItem.material || ''} ${noteText}`);
+    return {
+      methodName,
+      guide,
+      isCustom: !guide,
+    };
+  }
+  const matched = findMethodGuide('', `${logItem.material || ''} ${noteText}`);
+  if (matched) {
+    return {
+      methodName: matched.name,
+      guide: matched,
+      isCustom: false,
+    };
+  }
+  return null;
+};

@@ -33,12 +33,20 @@ import {
   Mountain,
   Wallet,
   Loader2,
+  Info,
+  Sparkles,
+  ChevronRight,
+  ShieldAlert,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   PILOT_CROPS,
   COMPLIANCE_CRITERIA,
+  BANNED_CHEMICALS_CATALOG,
+  BANNED_CHEMICAL_GROUPS,
   BANNED_OR_RISKY_KEYWORDS,
+  matchBannedChemical,
+  buildBannedRefusalMessage,
   EXPERT_CATEGORIES,
   INSPECTION_PARTNERS,
   STANDARD_GUIDES,
@@ -52,6 +60,9 @@ import {
   getPlanById,
   applyDiscount,
   formatVnd,
+  FARMING_METHOD_GUIDES,
+  findMethodGuide,
+  extractLogMethod,
 } from '../../data/mockData';
 import {
   MiniFarmingCalendar,
@@ -245,7 +256,29 @@ export default function FarmerPortal({
   const [logDateFrom, setLogDateFrom] = useState('');
   const [logDateTo, setLogDateTo] = useState('');
   const [gpsLabel, setGpsLabel] = useState('');
+  const [methodCategoryTab, setMethodCategoryTab] = useState('fertilizer');
+  const [methodDetailModal, setMethodDetailModal] = useState(null);
+  const [autoFillNotice, setAutoFillNotice] = useState('');
+  const [showBannedModal, setShowBannedModal] = useState(false);
+  const [bannedSearch, setBannedSearch] = useState('');
+  const [bannedGroupFilter, setBannedGroupFilter] = useState('Tất cả');
   const logFileRef = useRef(null);
+
+  useEffect(() => {
+    if (!methodDetailModal && !showBannedModal) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setMethodDetailModal(null);
+        setShowBannedModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [methodDetailModal, showBannedModal]);
+
+  useEffect(() => {
+    setMethodCategoryTab(logForm.type === 'fertilizer' ? 'fertilizer' : 'cultivation');
+  }, [logForm.type]);
 
   // M5 QR + Level 2 form state
   const [publishedBatch, setPublishedBatch] = useState(batches[0] || null);
@@ -379,6 +412,7 @@ export default function FarmerPortal({
               text: cleanExpertDisplay(apiRes.answer),
               source: apiRes.source,
               isRisky: apiRes.isRisky,
+              blocked: Boolean(apiRes.blocked || apiRes.mode === 'safety-guardrail'),
               mode: apiRes.mode,
             },
           ]);
@@ -386,7 +420,7 @@ export default function FarmerPortal({
         }
       }
 
-      const riskyKeyword = detectRiskyMaterial(queryText, BANNED_OR_RISKY_KEYWORDS);
+      const bannedMatch = matchBannedChemical(queryText);
       const lower = queryText.toLowerCase();
       const isOffTopicLocal =
         !attachedImg &&
@@ -397,12 +431,16 @@ export default function FarmerPortal({
       let source = `${farmProfile.targetStandard} · ${currentStage.stage.split(':')[0]}`;
       let riskLevel = 'Thấp';
       let isRisky = false;
+      let blocked = false;
+      let localMode = 'rag-local';
 
-      if (riskyKeyword) {
-        aiText = `Bạn tuyệt đối không dùng "${riskyKeyword}" cho vườn đang canh tác theo chuẩn VietGAP/GAP. Hoạt chất này nằm trong nhóm cấm hoặc ngoài danh mục được phép, nếu phun sẽ làm rớt kiểm định dư lượng MRL và khóa mã QR lô hàng.\n\nBạn chuyển sang dùng bẫy dính vàng hoặc chế phẩm sinh học trong danh mục (Bt, nấm xanh Metarhizium hoặc dầu Neem), rồi bấm "Hỏi Chuyên gia thật" để kỹ sư hướng dẫn xử lý thay thế an toàn.`;
-        source = 'TCVN 11892-1:2026 · Mục 4.6 (Chặn vật tư cấm)';
+      if (bannedMatch) {
+        aiText = buildBannedRefusalMessage(bannedMatch);
+        source = `Danh mục hóa chất cấm (${bannedMatch.item.legalBasis})`;
         riskLevel = 'Cao';
         isRisky = true;
+        blocked = true;
+        localMode = 'safety-guardrail';
       } else if (isOffTopicLocal) {
         aiText =
           'Tôi chỉ hỗ trợ tư vấn kỹ thuật trồng trọt, chăm sóc cây trồng, phòng trừ sâu bệnh, thời gian cách ly PHI, tiêu chuẩn GAP và truy xuất nguồn gốc nông sản. Bạn hãy đặt câu hỏi liên quan đến vườn trồng hoặc nhật ký canh tác để tôi hỗ trợ nhé.';
@@ -438,7 +476,14 @@ export default function FarmerPortal({
       await waitMinThinking();
       setMessages((prev) => [
         ...prev,
-        { role: 'ai', text: cleanExpertDisplay(aiText), source, isRisky, mode: 'rag-local' },
+        {
+          role: 'ai',
+          text: cleanExpertDisplay(aiText),
+          source,
+          isRisky,
+          blocked,
+          mode: localMode,
+        },
       ]);
 
       if (riskLevel !== 'Thấp') {
@@ -559,6 +604,55 @@ export default function FarmerPortal({
     setEditingLogId(null);
     setLogEditError('');
     setGpsLabel('');
+    setAutoFillNotice('');
+  };
+
+  const applyMethodPreset = (guide) => {
+    if (!guide) return;
+    const nextTypeCandidate = guide.logTypes?.[0];
+    const blockedHarvest = nextTypeCandidate === 'harvest' && !phiStatus.phiValid;
+    if (blockedHarvest) {
+      setLogEditError('Chưa đủ thời gian cách ly PHI — giữ nguyên loại hoạt động hiện tại và điền gợi ý tham khảo.');
+    } else {
+      setLogEditError('');
+    }
+
+    setLogForm((prev) => {
+      const shouldSwitchType =
+        nextTypeCandidate &&
+        !guide.logTypes?.includes(prev.type) &&
+        !blockedHarvest;
+      const targetType = shouldSwitchType ? nextTypeCandidate : prev.type;
+      return {
+        ...prev,
+        type: targetType,
+        method: guide.name,
+        material: guide.defaultMaterial || prev.material,
+        dosage: guide.defaultDosage || prev.dosage,
+        note: guide.defaultNote || prev.note,
+        phiDays: guide.id === 'ipm-sinh-hoc' ? 1 : prev.phiDays,
+        riceSeedKg: guide.id === 'sa-hang-thua' ? '65' : prev.riceSeedKg,
+        awdWaterCm: guide.id === 'awd' ? '-12 cm' : prev.awdWaterCm,
+      };
+    });
+    setMethodCategoryTab(guide.category || 'fertilizer');
+    setAutoFillNotice('Đã tự điền mẫu phương pháp — bạn có thể chỉnh sửa lại hoặc lưu ngay.');
+    setTimeout(() => setAutoFillNotice(''), 4000);
+  };
+
+  const openMethodDetail = (methodName, logItem = null) => {
+    const cleanName = String(methodName || '').trim();
+    if (!cleanName) return;
+    const guide = findMethodGuide(
+      cleanName,
+      logItem ? `${logItem.material || ''} ${logItem.note || ''}` : `${logForm.material || ''} ${logForm.note || ''}`
+    );
+    setMethodDetailModal({
+      methodName: cleanName,
+      guide,
+      isCustom: !guide,
+      logItem,
+    });
   };
 
   const handleSubmitLog = async (e) => {
@@ -573,12 +667,15 @@ export default function FarmerPortal({
       setLogEditError('Không được chọn ngày thực hiện ở tương lai.');
       return;
     }
+    const trimmedMethod = logForm.method.trim();
+    const hasMethodInNote =
+      trimmedMethod && logForm.note.includes(`Phương pháp: ${trimmedMethod}`);
     const extraParts = [
       logForm.plotCode ? `[${logForm.plotCode}]` : '',
       logForm.operatorName ? `Người làm: ${logForm.operatorName}` : '',
       logForm.pestTarget ? `Dịch hại: ${logForm.pestTarget}` : '',
       logForm.dosage ? `Liều lượng: ${logForm.dosage}` : '',
-      logForm.method ? `Phương pháp: ${logForm.method}` : '',
+      trimmedMethod && !hasMethodInNote ? `Phương pháp: ${trimmedMethod}` : '',
       logForm.waterSource ? `Nguồn nước: ${logForm.waterSource}` : '',
       logForm.harvestYield ? `Sản lượng: ${logForm.harvestYield}` : '',
       logForm.harvestLot ? `Mã lô thu: ${logForm.harvestLot}` : '',
@@ -1450,7 +1547,15 @@ export default function FarmerPortal({
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowBannedModal(true)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                  >
+                    <ShieldAlert className="h-3.5 w-3.5" />
+                    <span>Danh mục chất cấm ({BANNED_CHEMICALS_CATALOG.length})</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setChatMessages && setChatMessages([defaultGreeting])}
@@ -1492,6 +1597,8 @@ export default function FarmerPortal({
                     className={`max-w-[90%] rounded-2xl p-3 text-sm space-y-2 ${
                       m.role === 'user'
                         ? 'ml-auto bg-emerald-600 text-white'
+                        : m.mode === 'safety-guardrail' || m.blocked
+                        ? 'border border-rose-300 bg-rose-50 text-rose-950'
                         : 'bg-slate-100 text-slate-800'
                     }`}
                   >
@@ -1506,9 +1613,19 @@ export default function FarmerPortal({
                       {m.role === 'ai' ? cleanExpertDisplay(m.text) : m.text}
                     </p>
                     {m.source && (
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-emerald-800">
+                      <div
+                        className={`flex flex-wrap items-center gap-1.5 text-[11px] font-semibold ${
+                          m.mode === 'safety-guardrail' || m.blocked
+                            ? 'text-rose-800'
+                            : 'text-emerald-800'
+                        }`}
+                      >
                         <span>Nguồn duyệt: {m.source}</span>
-                        {m.mode === 'gemini-rag' ? (
+                        {m.mode === 'safety-guardrail' || m.blocked ? (
+                          <span className="rounded-full bg-rose-200/80 px-2 py-0.5 text-[10px] font-bold text-rose-900">
+                            Bị cấm · AI từ chối trả lời
+                          </span>
+                        ) : m.mode === 'gemini-rag' ? (
                           <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
                             Chuyên gia số RAG
                           </span>
@@ -1864,9 +1981,18 @@ export default function FarmerPortal({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Tên vật tư / Giống / Hoạt chất *
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Tên vật tư / Giống / Hoạt chất *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowBannedModal(true)}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 hover:underline"
+                  >
+                    <ShieldAlert className="h-3 w-3" /> Xem danh mục chất cấm
+                  </button>
+                </div>
                 <input
                   type="text"
                   required
@@ -1890,6 +2016,92 @@ export default function FarmerPortal({
                   placeholder="Vd: Chế phẩm Bt, NPK vi sinh, Giống F1..."
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-[#1B873F] focus:ring-2 focus:ring-[#1B873F]/20 focus:outline-none"
                 />
+              </div>
+
+              <div className="rounded-xl border border-teal-200 bg-teal-50/40 p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="flex items-center gap-1.5 text-xs font-bold text-teal-900">
+                    <Sparkles className="h-3.5 w-3.5 text-teal-700" />
+                    <span>Phương pháp bón phân / canh tác (Chọn tự điền hoặc tự ghi)</span>
+                  </label>
+                  <div className="inline-flex rounded-lg border border-teal-200 bg-white p-0.5 text-[11px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setMethodCategoryTab('fertilizer')}
+                      className={`rounded-md px-2 py-0.5 transition ${
+                        methodCategoryTab === 'fertilizer'
+                          ? 'bg-teal-600 text-white'
+                          : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      Bón phân (5)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMethodCategoryTab('cultivation')}
+                      className={`rounded-md px-2 py-0.5 transition ${
+                        methodCategoryTab === 'cultivation'
+                          ? 'bg-teal-600 text-white'
+                          : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      Canh tác (5)
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {FARMING_METHOD_GUIDES.filter((g) => g.category === methodCategoryTab).map(
+                    (guide) => {
+                      const activePreset =
+                        logForm.method.trim().toLowerCase() === guide.name.toLowerCase();
+                      return (
+                        <button
+                          key={guide.id}
+                          type="button"
+                          onClick={() => applyMethodPreset(guide)}
+                          className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold text-left transition ${
+                            activePreset
+                              ? 'border-teal-600 bg-teal-600 text-white shadow-sm'
+                              : 'border-teal-200 bg-white text-teal-900 hover:bg-teal-50'
+                          }`}
+                          title="Bấm để tự điền vật tư, liều lượng và ghi chú theo phương pháp này"
+                        >
+                          {guide.name}
+                        </button>
+                      );
+                    }
+                  )}
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={logForm.method}
+                    onChange={(e) =>
+                      setLogForm((prev) => ({ ...prev, method: e.target.value }))
+                    }
+                    placeholder="Tự ghi phương pháp của bạn hoặc bấm gợi ý ở trên..."
+                    className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 focus:outline-none"
+                  />
+                  {logForm.method.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => openMethodDetail(logForm.method)}
+                      className="inline-flex shrink-0 items-center justify-center gap-1 rounded-xl border border-teal-300 bg-white px-3 py-2 text-xs font-bold text-teal-800 hover:bg-teal-100"
+                    >
+                      <Info className="h-3.5 w-3.5" />
+                      <span>Xem cách thức chi tiết</span>
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {autoFillNotice && (
+                  <p className="text-[11px] font-semibold text-emerald-700">
+                    ✓ {autoFillNotice}
+                  </p>
+                )}
               </div>
 
               {logForm.type === 'pesticide' && (
@@ -1946,35 +2158,19 @@ export default function FarmerPortal({
               )}
 
               {logForm.type === 'fertilizer' && (
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Liều lượng (kg/ha)
-                    </label>
-                    <input
-                      type="text"
-                      value={logForm.dosage}
-                      onChange={(e) =>
-                        setLogForm((prev) => ({ ...prev, dosage: e.target.value }))
-                      }
-                      placeholder="Vd: 50 kg/ha"
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Phương pháp bón
-                    </label>
-                    <input
-                      type="text"
-                      value={logForm.method}
-                      onChange={(e) =>
-                        setLogForm((prev) => ({ ...prev, method: e.target.value }))
-                      }
-                      placeholder="Bón gốc / Tưới nhỏ giọt"
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                    />
-                  </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Liều lượng (kg/ha)
+                  </label>
+                  <input
+                    type="text"
+                    value={logForm.dosage}
+                    onChange={(e) =>
+                      setLogForm((prev) => ({ ...prev, dosage: e.target.value }))
+                    }
+                    placeholder="Vd: 50 kg/ha hoặc 20ml / bình 16L"
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                  />
                 </div>
               )}
 
@@ -2323,6 +2519,7 @@ export default function FarmerPortal({
                   const canEdit24h =
                     Number.isFinite(createdMs) &&
                     Date.now() - createdMs <= 24 * 60 * 60 * 1000;
+                  const logMethodInfo = extractLogMethod(item);
                   return (
                   <div
                     key={item.id}
@@ -2364,7 +2561,7 @@ export default function FarmerPortal({
                               note: item.note || '',
                               imageDataUrl: null,
                               dosage: '',
-                              method: '',
+                              method: logMethodInfo?.methodName || '',
                               waterSource: '',
                               pestTarget: '',
                               harvestYield: '',
@@ -2397,7 +2594,7 @@ export default function FarmerPortal({
                                 note: item.note || '',
                                 imageDataUrl: item.imageDataUrl || null,
                                 dosage: '',
-                                method: '',
+                                method: logMethodInfo?.methodName || '',
                                 waterSource: '',
                                 pestTarget: '',
                                 harvestYield: '',
@@ -2430,6 +2627,21 @@ export default function FarmerPortal({
                     <div className="text-sm font-semibold text-slate-900">
                       {item.material}
                     </div>
+                    {logMethodInfo && (
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setMethodDetailModal({ ...logMethodInfo, logItem: item })
+                          }
+                          className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100 transition"
+                        >
+                          <Info className="h-3.5 w-3.5 shrink-0 text-teal-700" />
+                          <span>Phương pháp: {logMethodInfo.methodName}</span>
+                          <span className="font-bold underline">Xem cách thức chi tiết →</span>
+                        </button>
+                      </div>
+                    )}
                     {item.note && <p className="text-slate-600">{item.note}</p>}
                     {item.warning && (
                       <div className="rounded-lg bg-rose-50 px-2.5 py-1 text-rose-700 font-semibold">
@@ -3359,6 +3571,318 @@ export default function FarmerPortal({
       )}
         </motion.div>
       </AnimatePresence>
+
+      {showBannedModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4 backdrop-blur-xs"
+          onClick={() => setShowBannedModal(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="banned-chemicals-title"
+            className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-2xl border border-rose-200 bg-white shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-rose-100 bg-rose-50/70 px-5 py-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 text-rose-800">
+                  <ShieldAlert className="h-5 w-5 shrink-0" />
+                  <h3 id="banned-chemicals-title" className="text-base sm:text-lg font-bold">
+                    Danh mục hóa chất &amp; vật tư cấm sử dụng ({BANNED_CHEMICALS_CATALOG.length})
+                  </h3>
+                </div>
+                <p className="text-xs text-rose-900/80">
+                  Các hoạt chất dưới đây bị cấm trong sản xuất nông nghiệp &amp; xuất khẩu. Khi đặt câu hỏi có chứa chất cấm, Trợ lý AI sẽ tự động chặn và từ chối trả lời.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowBannedModal(false)}
+                className="rounded-lg p-1.5 text-rose-700 hover:bg-rose-100"
+                aria-label="Đóng danh mục chất cấm"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="border-b border-slate-100 px-5 py-3 space-y-2.5 bg-white">
+              <div className="relative">
+                <Search className="h-4 w-4 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  value={bannedSearch}
+                  onChange={(e) => setBannedSearch(e.target.value)}
+                  placeholder="Tìm theo tên hoạt chất, tên thương mại hoặc căn cứ pháp lý..."
+                  className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-2 text-xs sm:text-sm focus:border-rose-400 focus:outline-none"
+                />
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {BANNED_CHEMICAL_GROUPS.map((grp) => (
+                  <button
+                    key={grp}
+                    type="button"
+                    onClick={() => setBannedGroupFilter(grp)}
+                    className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                      bannedGroupFilter === grp
+                        ? 'bg-rose-600 text-white'
+                        : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {grp}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-2.5">
+              {BANNED_CHEMICALS_CATALOG.filter((item) => {
+                if (bannedGroupFilter !== 'Tất cả' && item.group !== bannedGroupFilter) {
+                  return false;
+                }
+                if (bannedSearch.trim()) {
+                  const q = bannedSearch.trim().toLowerCase();
+                  const hay = `${item.name} ${item.group} ${item.legalBasis} ${item.aliases.join(' ')}`.toLowerCase();
+                  return hay.includes(q);
+                }
+                return true;
+              }).map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-xl border border-rose-200/80 bg-rose-50/30 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-slate-900">{item.name}</span>
+                      <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">
+                        {item.group}
+                      </span>
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
+                        {item.legalBasis}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 leading-relaxed">{item.hazard}</p>
+                    <p className="text-[11px] text-slate-500">
+                      Từ khóa chặn: {item.aliases.join(', ')}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowBannedModal(false);
+                      setSubTab('ai');
+                      sendQuestion(`Hướng dẫn sử dụng ${item.name} cho cây trồng`);
+                    }}
+                    className="shrink-0 rounded-xl border border-rose-300 bg-white px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-600 hover:text-white transition"
+                  >
+                    Thử hỏi AI (test chặn)
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex justify-end border-t border-slate-100 bg-slate-50 px-5 py-3">
+              <button
+                type="button"
+                onClick={() => setShowBannedModal(false)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {methodDetailModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4 backdrop-blur-xs"
+          onClick={() => setMethodDetailModal(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="method-detail-title"
+            className="w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-teal-100 px-2.5 py-0.5 text-[11px] font-bold text-teal-800">
+                    {methodDetailModal.guide
+                      ? methodDetailModal.guide.categoryLabel
+                      : 'Phương pháp tự ghi của nông hộ'}
+                  </span>
+                  {methodDetailModal.guide?.standard && (
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                      {methodDetailModal.guide.standard}
+                    </span>
+                  )}
+                </div>
+                <h3 id="method-detail-title" className="text-lg font-bold text-slate-900">
+                  {methodDetailModal.guide?.name || methodDetailModal.methodName}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMethodDetailModal(null)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                aria-label="Đóng chi tiết phương pháp"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {methodDetailModal.guide ? (
+              <div className="space-y-4 text-xs sm:text-sm text-slate-700">
+                <p className="leading-relaxed text-slate-800">
+                  {methodDetailModal.guide.summary}
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1">
+                    <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                      Thời điểm áp dụng
+                    </div>
+                    <div className="font-semibold text-slate-900">
+                      {methodDetailModal.guide.timing}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1">
+                    <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                      Vật tư &amp; Liều lượng gợi ý
+                    </div>
+                    <div className="font-semibold text-slate-900">
+                      {methodDetailModal.guide.defaultMaterial}
+                    </div>
+                    <div className="text-xs text-teal-800 font-semibold">
+                      Định mức: {methodDetailModal.guide.defaultDosage}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="font-bold text-slate-900">
+                    Các bước thực hiện chi tiết
+                  </div>
+                  <ol className="space-y-2">
+                    {methodDetailModal.guide.steps.map((step, idx) => (
+                      <li
+                        key={idx}
+                        className="flex items-start gap-2.5 rounded-xl border border-emerald-100 bg-emerald-50/50 p-2.5"
+                      >
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1B873F] text-[11px] font-bold text-white">
+                          {idx + 1}
+                        </span>
+                        <span className="leading-relaxed text-slate-800">{step}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-1.5">
+                  <div className="font-bold text-amber-900 flex items-center gap-1.5">
+                    <AlertTriangle className="h-4 w-4 text-amber-700" />
+                    <span>Lưu ý an toàn &amp; tuân thủ GAP/PHI</span>
+                  </div>
+                  <ul className="list-disc pl-5 space-y-1 text-amber-950">
+                    {methodDetailModal.guide.safetyTips.map((tip, idx) => (
+                      <li key={idx}>{tip}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4 text-xs sm:text-sm text-slate-700">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-1">
+                  <div className="font-bold text-slate-900">
+                    Phương pháp tự ghi nhận: {methodDetailModal.methodName}
+                  </div>
+                  <p className="text-slate-600">
+                    Đây là phương pháp do nông hộ tự nhập ngoài danh mục mẫu. Hệ thống đối chiếu với yêu cầu tiêu chuẩn hiện hành của vườn để kiểm tra độ phù hợp:
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-3.5 space-y-2">
+                  <div className="font-bold text-teal-900">
+                    Đối chiếu tiêu chuẩn: {farmProfile.targetStandard} ({standardGuide.badge})
+                  </div>
+                  <ul className="list-disc pl-5 space-y-1 text-slate-800">
+                    {standardGuide.requirements.map((req, idx) => (
+                      <li key={idx}>{req}</li>
+                    ))}
+                  </ul>
+                  {standardGuide.stageTips?.length > 0 && (
+                    <div className="border-t border-teal-200/70 pt-2">
+                      <div className="font-semibold text-teal-900 mb-1">Lưu ý thực hành:</div>
+                      <ul className="list-disc pl-5 space-y-1 text-slate-700">
+                        {standardGuide.stageTips.map((tip, idx) => (
+                          <li key={idx}>{tip}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {methodDetailModal.logItem && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs space-y-1">
+                <div className="font-bold text-slate-800">
+                  Thông tin bản ghi thực tế của vườn ({formatViDate(methodDetailModal.logItem.date)})
+                </div>
+                <div className="text-slate-700">
+                  <strong>Vật tư/Hoạt động:</strong> {methodDetailModal.logItem.material}
+                </div>
+                {methodDetailModal.logItem.note && (
+                  <div className="text-slate-600">
+                    <strong>Ghi chú đã lưu:</strong> {methodDetailModal.logItem.note}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3">
+              {methodDetailModal.guide && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    applyMethodPreset(methodDetailModal.guide);
+                    setMethodDetailModal(null);
+                    setSubTab('logs');
+                  }}
+                  className="rounded-xl bg-[#1B873F] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#156B32]"
+                >
+                  Tự điền vào biểu mẫu nhật ký
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  const targetName =
+                    methodDetailModal.guide?.name || methodDetailModal.methodName;
+                  setMethodDetailModal(null);
+                  setSubTab('ai');
+                  sendQuestion(
+                    `Hướng dẫn chi tiết cách thực hiện phương pháp "${targetName}" cho ${selectedCrop.name} theo chuẩn ${farmProfile.targetStandard}, kèm liều lượng và lưu ý an toàn PHI.`
+                  );
+                }}
+                className="rounded-xl border border-teal-300 bg-teal-50 px-3.5 py-2 text-xs font-bold text-teal-800 hover:bg-teal-100"
+              >
+                Hỏi Trợ lý AI chi tiết cách làm →
+              </button>
+              <button
+                type="button"
+                onClick={() => setMethodDetailModal(null)}
+                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

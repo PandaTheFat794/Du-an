@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { matchBannedChemical, buildBannedRefusalMessage } from '../src/data/bannedChemicals.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const KB_PATH = path.join(__dirname, 'knowledgeBase.json');
@@ -48,17 +49,6 @@ export function upsertKnowledgeDoc(docInput = {}) {
   fs.writeFileSync(KB_PATH, JSON.stringify(KNOWLEDGE_BASE, null, 2) + '\n', 'utf8');
   return nextDoc;
 }
-
-const BANNED_KEYWORDS = [
-  'phân chuồng tươi',
-  'phân tươi',
-  'paraquat',
-  'glyphosate',
-  'chlorpyrifos',
-  'fipronil',
-  'carbofuran',
-  'thuốc cấm',
-];
 
 const OFF_TOPIC_PATTERNS =
   /(viết văn|tả mẹ|tả bố|tả cha|tả người|tả cảnh|làm thơ|sáng tác thơ|kể chuyện|viết truyện|tiểu thuyết|viết code|lập trình|python|javascript|c\+\+|html|css|giải toán|phương trình|tích phân|đạo hàm|dịch tiếng|bóng đá|tình yêu|thất tình|xem bói|tử vi|cung hoàng đạo|chính trị|nấu ăn|công thức nấu|món ăn|tóm tắt phim|review phim|chơi game|xin việc|viết cv|chứng khoán|bitcoin|crypto)/i;
@@ -251,24 +241,44 @@ async function callGeminiWithRag({
         }))
     : [];
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  const envModel = (process.env.GEMINI_MODEL || '').trim();
+  const isDeprecatedEnv = envModel === 'gemini-2.5-flash' || envModel === 'gemini-2.5-flash-lite';
+  const candidateModels = Array.from(
+    new Set([
+      ...(!isDeprecatedEnv && envModel ? [envModel] : []),
+      'gemini-3.8-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-3-flash-preview',
+      'gemini-flash-latest',
+    ])
+  );
 
-  try {
-    const envModel = (process.env.GEMINI_MODEL || '').trim();
-    const isDeprecatedEnv = envModel === 'gemini-2.5-flash' || envModel === 'gemini-2.5-flash-lite';
-    const candidateModels = Array.from(
-      new Set([
-        ...(!isDeprecatedEnv && envModel ? [envModel] : []),
-        'gemini-3-flash-preview',
-        'gemini-3.5-flash-lite',
-        'gemini-flash-latest',
-      ])
-    );
+  const buildGenerationConfig = (modelName) => {
+    const base = {
+      temperature: 0.2,
+      maxOutputTokens: 2048,
+    };
+    if (
+      modelName.startsWith('gemini-3.8') ||
+      modelName.startsWith('gemini-3.7') ||
+      modelName.startsWith('gemini-3.6')
+    ) {
+      return { ...base, thinkingConfig: { thinkingLevel: 'low' } };
+    }
+    if (modelName.startsWith('gemini-3.5')) {
+      return base;
+    }
+    return { ...base, thinkingConfig: { thinkingBudget: 0 } };
+  };
 
-    let data = null;
-    let lastError = null;
-    for (const model of candidateModels) {
+  let data = null;
+  let usedModel = candidateModels[0];
+  let lastError = null;
+  for (const model of candidateModels) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    let nonRetryable = false;
+    try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const response = await fetch(url, {
         method: 'POST',
@@ -277,55 +287,59 @@ async function callGeminiWithRag({
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemInstruction }] },
           contents: [...historyContents, { role: 'user', parts }],
-          generationConfig: {
-            temperature: 0.2,
-            maxOutputTokens: 2048,
-            thinkingConfig: { thinkingBudget: 0 },
-          },
+          generationConfig: buildGenerationConfig(model),
         }),
       });
 
       if (response.ok) {
         data = await response.json();
+        usedModel = model;
         break;
       }
       lastError = new Error(`Gemini API HTTP ${response.status}`);
       if (![400, 404, 429, 500, 503].includes(response.status)) {
+        nonRetryable = true;
         throw lastError;
       }
+    } catch (err) {
+      if (nonRetryable) {
+        throw err;
+      }
+      lastError = err;
+    } finally {
+      clearTimeout(timer);
     }
-
-    if (!data) {
-      throw lastError || new Error('Gemini API không phản hồi.');
-    }
-    const partsOut = data?.candidates?.[0]?.content?.parts || [];
-    const text = partsOut
-      .filter((p) => !p.thought && typeof p.text === 'string')
-      .map((p) => p.text)
-      .join('')
-      .trim();
-    if (!text) {
-      throw new Error('Gemini không trả về nội dung.');
-    }
-
-    const lower = question.toLowerCase();
-    const isRisky =
-      Boolean(imageDataUrl) ||
-      lower.includes('thuốc') ||
-      lower.includes('sâu') ||
-      lower.includes('bệnh') ||
-      lower.includes('liều');
-
-    return {
-      answer: sanitizeExpertText(text),
-      source: docs.slice(0, 2).map((d) => d.source).join(' | '),
-      riskLevel: isRisky ? 'Trung bình' : 'Thấp',
-      isRisky,
-      mode: 'gemini-rag',
-    };
-  } finally {
-    clearTimeout(timer);
   }
+
+  if (!data) {
+    throw lastError || new Error('Gemini API không phản hồi.');
+  }
+  const partsOut = data?.candidates?.[0]?.content?.parts || [];
+  const text = partsOut
+    .filter((p) => !p.thought && typeof p.text === 'string')
+    .map((p) => p.text)
+    .join('')
+    .trim();
+  if (!text) {
+    throw new Error('Gemini không trả về nội dung.');
+  }
+
+  const lower = question.toLowerCase();
+  const isRisky =
+    Boolean(imageDataUrl) ||
+    lower.includes('thuốc') ||
+    lower.includes('sâu') ||
+    lower.includes('bệnh') ||
+    lower.includes('liều');
+
+  return {
+    answer: sanitizeExpertText(text),
+    source: docs.slice(0, 2).map((d) => d.source).join(' | '),
+    riskLevel: isRisky ? 'Trung bình' : 'Thấp',
+    isRisky,
+    model: usedModel,
+    mode: 'gemini-rag',
+  };
 }
 
 export async function askAgriMentorAi({
@@ -347,15 +361,20 @@ export async function askAgriMentorAi({
   const lower = cleanQuestion.toLowerCase();
 
   // Safety guardrail: hard-block banned substances before any LLM call
-  const banned = BANNED_KEYWORDS.find((kw) => lower.includes(kw));
-  if (banned) {
+  const bannedMatch = matchBannedChemical(cleanQuestion);
+  if (bannedMatch) {
     return {
-      answer: sanitizeExpertText(
-        `Bạn tuyệt đối không dùng "${banned}" cho vườn đang canh tác theo chuẩn VietGAP/GAP. Hoạt chất này nằm trong nhóm cấm hoặc ngoài danh mục được phép, nếu phun sẽ làm rớt kiểm định dư lượng MRL và khóa mã QR lô hàng.\n\nBạn nên chuyển sang bẫy dính vàng hoặc chế phẩm sinh học trong danh mục (như Bt, nấm xanh Metarhizium hoặc dầu Neem), đồng thời bấm "Hỏi Chuyên gia thật" để kỹ sư hướng dẫn phương án thay thế an toàn.`
-      ),
-      source: 'TCVN 11892-1:2026 · Mục 4.6 (Chặn vật tư cấm)',
+      answer: sanitizeExpertText(buildBannedRefusalMessage(bannedMatch)),
+      source: `Danh mục hóa chất cấm (${bannedMatch.item.legalBasis})`,
       riskLevel: 'Cao',
       isRisky: true,
+      blocked: true,
+      bannedItem: {
+        id: bannedMatch.item.id,
+        name: bannedMatch.item.name,
+        group: bannedMatch.item.group,
+        legalBasis: bannedMatch.item.legalBasis,
+      },
       mode: 'safety-guardrail',
     };
   }
